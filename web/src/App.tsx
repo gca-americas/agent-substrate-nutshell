@@ -43,6 +43,8 @@ export default function App() {
   });
   const [labState, setLabState] = useState<LabState | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
+  const [step2SubStep, setStep2SubStep] = useState(0);
+  const showArcadeButton = activeStep === 'step-2' && step2SubStep === 2;
 
   useEffect(() => {
     try {
@@ -99,23 +101,25 @@ export default function App() {
         onSelectStep={setActiveStep}
         enableKeyboardNav={!gameOpen}
         rightActions={
-          <button
-            id="open-arcade-btn"
-            type="button"
-            onClick={() => setGameOpen(true)}
-            title="Play Agent Substrate Adventure while GKE spins up"
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.03]"
-            style={{
-              borderColor: anyJobRunning ? 'var(--accent)' : 'var(--hairline-strong)',
-              background: anyJobRunning
-                ? 'color-mix(in srgb, var(--accent) 14%, var(--card))'
-                : 'var(--card)',
-              color: anyJobRunning ? 'var(--accent)' : 'var(--fg)',
-            }}
-          >
-            <Gamepad2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Play</span>
-          </button>
+          showArcadeButton ? (
+            <button
+              id="open-arcade-btn"
+              type="button"
+              onClick={() => setGameOpen(true)}
+              title="Play Agent Substrate Adventure while GKE spins up"
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.03] animate-rise"
+              style={{
+                borderColor: anyJobRunning ? 'var(--accent)' : 'var(--hairline-strong)',
+                background: anyJobRunning
+                  ? 'color-mix(in srgb, var(--accent) 14%, var(--card))'
+                  : 'var(--card)',
+                color: anyJobRunning ? 'var(--accent)' : 'var(--fg)',
+              }}
+            >
+              <Gamepad2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Play</span>
+            </button>
+          ) : null
         }
         topBanner={
           <ModeStatusBar
@@ -136,7 +140,11 @@ export default function App() {
           />
         )}
         {activeStep === 'step-2' && (
-          <Step1Concepts labState={labState} onSelectStep={setActiveStep} />
+          <Step1Concepts
+            labState={labState}
+            onSelectStep={setActiveStep}
+            onSubStepChange={setStep2SubStep}
+          />
         )}
         {activeStep === 'step-3' && (
           <Step3Substrate

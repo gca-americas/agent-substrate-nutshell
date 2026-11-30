@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DocHeader, DocNote, DocSection } from '../components/WorkshopPanels';
@@ -13,16 +13,22 @@ import {
 interface Props {
   labState: LabState | null;
   onSelectStep: (stepId: string) => void;
+  onSubStepChange?: (subStep: number) => void;
 }
 
 type SubStepIndex = 0 | 1 | 2;
 
-export function Step1Concepts({ labState, onSelectStep }: Props) {
+export function Step1Concepts({ labState, onSelectStep, onSubStepChange }: Props) {
   const { t } = useTranslation();
   const [subStep, setSubStep] = useState<SubStepIndex>(0);
   const [visited, setVisited] = useState<Set<SubStepIndex>>(() => new Set([0]));
   const gkeReady = Boolean(labState?.gke_ready);
   const gkeRunning = labState?.jobs?.gke?.status === 'running';
+
+  useEffect(() => {
+    onSubStepChange?.(subStep);
+    return () => onSubStepChange?.(0);
+  }, [subStep, onSubStepChange]);
 
   const subSteps: { idx: SubStepIndex; num: string; shortLabel: string }[] = [
     { idx: 0, num: '2.1', shortLabel: t('workshop.step1.sub1Label') },

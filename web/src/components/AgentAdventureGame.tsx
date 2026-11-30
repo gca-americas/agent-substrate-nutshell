@@ -363,8 +363,43 @@ const BOSS_TOOL_META: Record<BossTool, { name: string; tag: string; color: strin
   V: { name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
 };
 
+// MIDI note number -> frequency (Hz)
+const midiHz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+// Song 1: Upbeat playful 8-bit arctic road march (C major / G major, 32 eighth-note steps)
+// Original melody inspired by joyful 1980s Famicom arcade energy (not a copy).
+const ROAD_MELODY = [
+  72, 0, 76, 79, 76, 0, 72, 74,
+  76, 79, 81, 79, 76, 0, 74, 0,
+  74, 0, 77, 81, 79, 77, 74, 71,
+  72, 76, 79, 76, 72, 0, 0, 0,
+];
+const ROAD_BASS = [
+  48, 55, 52, 55, 48, 55, 52, 55,
+  53, 60, 57, 60, 55, 62, 59, 55,
+  50, 57, 53, 57, 55, 62, 59, 55,
+  48, 55, 52, 55, 48, 0, 55, 0,
+];
+
+// Song 2: Driving retro Boss Battle chiptune (A minor / E minor, 32 eighth-note steps)
+const BOSS_MELODY = [
+  69, 72, 76, 0, 79, 76, 72, 74,
+  76, 0, 72, 71, 69, 0, 64, 0,
+  65, 69, 72, 0, 76, 74, 72, 71,
+  76, 79, 76, 74, 71, 0, 68, 0,
+];
+const BOSS_BASS = [
+  45, 45, 52, 45, 45, 45, 52, 48,
+  45, 45, 52, 45, 43, 43, 50, 43,
+  41, 41, 48, 41, 43, 43, 50, 43,
+  40, 40, 47, 40, 44, 47, 52, 47,
+];
+
 class RetroSfx {
   private ctx: AudioContext | null = null;
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
+  private bgmTrack: 'road' | 'boss' | null = null;
   muted = false;
 
   private ensureCtx(): AudioContext | null {
@@ -379,6 +414,64 @@ class RetroSfx {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private playMusicNote(freq: number, dur: number, type: OscillatorType, gainVal: number) {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    // Gentle envelope so background music stays pleasant and never harsh or loud
+    gain.gain.setValueAtTime(0.0005, t0);
+    gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.015);
+  }
+
+  startBgm(track: 'road' | 'boss', fast = false) {
+    if (this.muted) {
+      this.stopBgm();
+      return;
+    }
+    const stepMs = track === 'boss' ? (fast ? 155 : 178) : (fast ? 170 : 198);
+    if (this.bgmTimer !== null && this.bgmTrack === track) return;
+    this.stopBgm();
+    this.bgmTrack = track;
+    this.bgmStep = 0;
+
+    const tick = () => {
+      if (this.muted) return;
+      const melody = track === 'boss' ? BOSS_MELODY : ROAD_MELODY;
+      const bass = track === 'boss' ? BOSS_BASS : ROAD_BASS;
+      const idx = this.bgmStep % melody.length;
+      const mNote = melody[idx];
+      const bNote = bass[idx];
+      const noteSec = (stepMs / 1000) * 0.88;
+      if (mNote > 0) {
+        this.playMusicNote(midiHz(mNote), noteSec, 'square', 0.016);
+      }
+      if (bNote > 0) {
+        this.playMusicNote(midiHz(bNote), noteSec * 0.95, 'triangle', 0.026);
+      }
+      this.bgmStep = (this.bgmStep + 1) % melody.length;
+    };
+
+    tick();
+    this.bgmTimer = window.setInterval(tick, stepMs);
+  }
+
+  stopBgm() {
+    if (this.bgmTimer !== null) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.bgmTrack = null;
   }
 
   private beep(
@@ -800,6 +893,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     setMuted(prev => {
       const next = !prev;
       sfxRef.current.muted = next;
+      if (next) {
+        sfxRef.current.stopBgm();
+      }
       return next;
     });
   }, []);
@@ -809,6 +905,20 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       syncStatus('paused');
     }
   }, [open, syncStatus]);
+
+  // Manage 2 gentle MIDI-like chiptune tracks (Road Theme vs Boss Battle Theme)
+  useEffect(() => {
+    const sfx = sfxRef.current;
+    if (open && status === 'playing' && !muted) {
+      const cfg = STAGES[stageNum - 1];
+      sfx.startBgm(cfg.mode, Boolean(cfg.timedSec));
+    } else {
+      sfx.stopBgm();
+    }
+    return () => {
+      sfx.stopBgm();
+    };
+  }, [open, status, stageNum, muted]);
 
   // Keyboard bindings while overlay is open
   useEffect(() => {
