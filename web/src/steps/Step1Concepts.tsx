@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Gamepad2, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useArcade } from '../components/ArcadeContext';
 import { DocHeader, DocNote, DocSection } from '../components/WorkshopPanels';
 import type { LabState } from '../lib/labApi';
 import {
@@ -20,6 +21,7 @@ type SubStepIndex = 0 | 1 | 2;
 
 export function Step1Concepts({ labState, onSelectStep, onSubStepChange }: Props) {
   const { t } = useTranslation();
+  const { openArcade } = useArcade();
   const [subStep, setSubStep] = useState<SubStepIndex>(0);
   const [visited, setVisited] = useState<Set<SubStepIndex>>(() => new Set([0]));
   const gkeReady = Boolean(labState?.gke_ready);
@@ -210,7 +212,8 @@ export function Step1Concepts({ labState, onSelectStep, onSubStepChange }: Props
 
             <DocNote title={t('workshop.step1.checkGkeTitle')}>
               <p className="!mt-0">{t('workshop.step1.checkGkeBody')}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <p className="!mt-2 !mb-0">{t('workshop.step1.playWhileWaitingHint')}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onSelectStep('step-1')}
@@ -219,6 +222,19 @@ export function Step1Concepts({ labState, onSelectStep, onSubStepChange }: Props
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   {t('workshop.step1.checkGkeBtn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={openArcade}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.02] active:scale-95"
+                  style={{
+                    borderColor: 'var(--accent)',
+                    background: 'color-mix(in srgb, var(--accent) 12%, var(--card))',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  {t('workshop.step1.playWhileWaitingBtn')}
                 </button>
                 {gkeReady ? (
                   <span

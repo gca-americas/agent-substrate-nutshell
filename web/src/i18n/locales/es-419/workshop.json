@@ -72,7 +72,9 @@
       "checkGkeBody": "Antes de avanzar al Paso 3, regresa al Paso 1 para confirmar que tu clúster GKE terminó de aprovisionarse (también puedes revisar la insignia de estado de GKE en la barra superior).",
       "checkGkeBtn": "Volver al Paso 1: Revisar estado de GKE",
       "checkGkeReady": "El clúster GKE está listo — ya puedes pasar al Paso 3",
-      "checkGkeRunning": "GKE sigue aprovisionándose en segundo plano..."
+      "checkGkeRunning": "GKE sigue aprovisionándose en segundo plano...",
+      "playWhileWaitingHint": "¿Aún esperas a que GKE termine? Juega nuestro minijuego retro Agent Substrate Adventure (también disponible en el botón Play arriba a la derecha) para repasar lo que acabas de aprender.",
+      "playWhileWaitingBtn": "Jugar Minijuego Mientras Esperas"
     },
     "step2": {
       "title": "Configuración en Google Cloud",

@@ -72,7 +72,9 @@
       "checkGkeBody": "Antes de avançar para o Passo 3, volte ao Passo 1 para confirmar se o seu cluster GKE terminou de ser provisionado (você também pode conferir o selo de status do GKE na barra superior).",
       "checkGkeBtn": "Voltar ao Passo 1: Conferir status do GKE",
       "checkGkeReady": "Cluster GKE pronto — já pode seguir para o Passo 3",
-      "checkGkeRunning": "O GKE ainda está sendo provisionado em segundo plano..."
+      "checkGkeRunning": "O GKE ainda está sendo provisionado em segundo plano...",
+      "playWhileWaitingHint": "Ainda esperando o GKE terminar? Jogue o nosso minijogo retrô Agent Substrate Adventure (também disponível no botão Play no canto superior direito) para praticar o que você acabou de aprender!",
+      "playWhileWaitingBtn": "Jogar Minijogo Enquanto Espera"
     },
     "step2": {
       "title": "Setup no Google Cloud",
