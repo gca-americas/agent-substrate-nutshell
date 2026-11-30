@@ -135,7 +135,7 @@ const STAGES: StageDef[] = [
     label: 'S1: K8s',
     title: 'STAGE 1 · HOST ON KUBERNETES',
     goalCount: 5,
-    speed: 0.38,
+    speed: 0.34,
     roadTools: ['Z'],
     brief: 'Host steady apps & LLMs on Kubernetes. Press [Z] to jump over each PC & grab $!',
     takeaway: 'Kubernetes Pods & Deployments excel at steady web APIs and LLM serving.',
@@ -147,7 +147,7 @@ const STAGES: StageDef[] = [
     label: 'S2: +Knative',
     title: 'STAGE 2 · LONG-RUNNING VS. IDEMPOTENT',
     goalCount: 6,
-    speed: 0.42,
+    speed: 0.37,
     roadTools: ['Z', 'X'],
     brief: '[Z] K8s Pod (long-running / LLM)  ·  [X] Knative (idempotent scale-to-zero)!',
     takeaway: 'Knative scales idempotent bursts to $0 while K8s Pods keep steady workloads running.',
@@ -159,7 +159,7 @@ const STAGES: StageDef[] = [
     label: 'S3: +Substrate',
     title: 'STAGE 3 · HOSTING STATEFUL AI AGENTS',
     goalCount: 7,
-    speed: 0.46,
+    speed: 0.4,
     roadTools: ['Z', 'X', 'C'],
     brief: '[Z] LLM / App  ·  [X] Idempotent  ·  [C] Stateful AI Agent (Agent Substrate)!',
     takeaway: 'AI agents hold RAM + files yet sit 95% idle — Agent Substrate freezes them to GCS ($0) and thaws in <500ms.',
@@ -172,10 +172,10 @@ const STAGES: StageDef[] = [
     title: 'STAGE 4 · 90s TURBO ARCHITECTURE DASH!',
     goalCount: 999,
     timedSec: 90,
-    speed: 0.58,
+    speed: 0.45,
     roadTools: ['Z', 'X', 'C'],
-    brief: 'Faster road for 90 seconds! Classify LLMs [Z], Idempotent [X], and AI Agents [C]!',
-    takeaway: 'You routed 90 seconds of mixed cloud traffic! Next up: Production Boss Battles!',
+    brief: 'Optional 90s endurance dash! Classify LLMs [Z], Idempotent [X], and AI Agents [C]!',
+    takeaway: 'You routed 90 seconds of mixed cloud traffic! Ready for Boss Battles!',
   },
   {
     stage: 5,
@@ -556,9 +556,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.maxUnlocked === 'number' && Array.isArray(parsed?.cleared)) {
+          const clearedList = parsed.cleared.filter((n: unknown) => typeof n === 'number') as number[];
+          const bumped = clearedList.includes(3) ? Math.max(parsed.maxUnlocked, 5) : parsed.maxUnlocked;
           return {
-            maxUnlocked: Math.max(1, Math.min(STAGES.length, parsed.maxUnlocked)),
-            cleared: parsed.cleared.filter((n: unknown) => typeof n === 'number'),
+            maxUnlocked: Math.max(1, Math.min(STAGES.length, bumped)),
+            cleared: clearedList,
           };
         }
       }
@@ -575,7 +577,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       const cleared = prev.cleared.includes(passedStage)
         ? prev.cleared
         : [...prev.cleared, passedStage].sort((a, b) => a - b);
-      const maxUnlocked = Math.min(STAGES.length, Math.max(prev.maxUnlocked, passedStage + 1));
+      // Passing S3 unlocks BOTH optional S4 (90s Dash) and S5 (Boss 1: gVisor)!
+      const unlockTarget = passedStage === 3 ? 5 : passedStage + 1;
+      const maxUnlocked = Math.min(STAGES.length, Math.max(prev.maxUnlocked, unlockTarget));
       const next = { maxUnlocked, cleared };
       maxUnlockedRef.current = maxUnlocked;
       try {
@@ -952,7 +956,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           syncStatus('playing');
         } else if (statusRef.current === 'stage-clear') {
           if (simRef.current.stage < STAGES.length) {
-            startStage(simRef.current.stage + 1, false, true);
+            const nextStage = simRef.current.stage === 3 ? 5 : simRef.current.stage + 1;
+            startStage(nextStage, false, true);
           } else {
             syncStatus('victory');
           }
@@ -1059,7 +1064,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         s.stridePhase += dt * 8;
         if (s.stageClearTimer <= 0) {
           if (s.stage < STAGES.length) {
-            startStage(s.stage + 1, false, true);
+            const nextStage = s.stage === 3 ? 5 : s.stage + 1;
+            startStage(nextStage, false, true);
           } else {
             syncStatus('victory');
           }
@@ -1277,9 +1283,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       // ── ROAD STAGES (S1 – S4, including S4 90s Faster Dash!) ──
       if (cfg.timedSec) {
         s.timeLeft -= dt;
-        // Gently ramp up speed slightly over the 90 seconds
+        // Gently ramp up speed slightly over the 90 seconds (staying readable!)
         const elapsedFrac = Math.min(1, (cfg.timedSec - s.timeLeft) / cfg.timedSec);
-        s.speed = cfg.speed + elapsedFrac * 0.1;
+        s.speed = cfg.speed + elapsedFrac * 0.07;
         if (s.timeLeft <= 0) {
           s.timeLeft = 0;
           markStagePassed(s.stage);
@@ -1308,12 +1314,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
       s.spawnTimer -= dt;
       const maxActive = cfg.timedSec ? 3 : 2;
-      const minZClear = cfg.timedSec ? 0.68 : 0.58;
+      const minZClear = cfg.timedSec ? 0.62 : 0.56;
       const activeUnsolved = s.computers.filter(c => !c.solved && !c.missed && c.z > 0.05);
       const needsImmediate = activeUnsolved.length === 0 && s.computers.every(c => c.z < 0.85);
       if ((needsImmediate || s.spawnTimer <= 0) && activeUnsolved.length < maxActive && cfg.roadTools) {
         if (needsImmediate || s.computers.every(c => c.z < minZClear)) {
-          s.spawnTimer = cfg.timedSec ? 0.75 : Math.max(1.05, 1.35 - (s.stage - 1) * 0.12);
+          s.spawnTimer = cfg.timedSec ? 0.95 : Math.max(1.15, 1.45 - (s.stage - 1) * 0.12);
           const lanes = [-0.46, 0, 0.46];
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
           s.computers.push({
@@ -2051,7 +2057,14 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fillText(cfg.takeaway, CANVAS_W / 2, 220);
           ctx.fillStyle = '#38bdf8';
           ctx.font = '12px monospace';
-          ctx.fillText(`Next up: ${STAGES[Math.min(STAGES.length - 1, s.stage)].label}...`, CANVAS_W / 2, 266);
+          const nextIdx = s.stage === 3 ? 4 : Math.min(STAGES.length - 1, s.stage);
+          ctx.fillText(
+            s.stage === 3
+              ? 'Unlocked S4 (optional 90s Dash) & S5 (Boss 1)! Heading to S5...'
+              : `Next up: ${STAGES[nextIdx].label}...`,
+            CANVAS_W / 2,
+            266
+          );
         } else if (curStatus === 'stage-failed') {
           ctx.fillStyle = '#f87171';
           ctx.font = 'bold 28px monospace';
@@ -2238,7 +2251,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
                       ? cleared
                         ? `Replay ${cfg.title}`
                         : cfg.title
-                      : `Pass Stage ${cfg.stage - 1} to unlock ${cfg.label}`
+                      : `Pass Stage ${cfg.stage === 5 ? 3 : cfg.stage - 1} to unlock ${cfg.label}`
                   }
                   className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors ${
                     unlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-45'
@@ -2285,7 +2298,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
                       ? cleared
                         ? `Replay ${cfg.title}`
                         : cfg.title
-                      : `Pass Stage ${cfg.stage - 1} to unlock ${cfg.label}`
+                      : `Pass Stage ${cfg.stage === 5 ? 3 : cfg.stage - 1} to unlock ${cfg.label}`
                   }
                   className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors ${
                     unlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-45'
