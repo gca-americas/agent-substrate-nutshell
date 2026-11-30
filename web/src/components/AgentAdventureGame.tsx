@@ -135,7 +135,7 @@ const STAGES: StageDef[] = [
     label: 'S1: K8s',
     title: 'STAGE 1 · HOST ON KUBERNETES',
     goalCount: 5,
-    speed: 0.25,
+    speed: 0.38,
     roadTools: ['K'],
     brief: 'Host steady apps & LLMs on Kubernetes. Press [K] to jump over each PC & grab $!',
     takeaway: 'Kubernetes Pods & Deployments excel at steady web APIs and LLM serving.',
@@ -147,7 +147,7 @@ const STAGES: StageDef[] = [
     label: 'S2: +Knative',
     title: 'STAGE 2 · LONG-RUNNING VS. IDEMPOTENT',
     goalCount: 6,
-    speed: 0.27,
+    speed: 0.42,
     roadTools: ['K', 'L'],
     brief: '[K] K8s Pod (long-running / LLM)  ·  [L] Knative (idempotent scale-to-zero)!',
     takeaway: 'Knative scales idempotent bursts to $0 while K8s Pods keep steady workloads running.',
@@ -159,7 +159,7 @@ const STAGES: StageDef[] = [
     label: 'S3: +Substrate',
     title: 'STAGE 3 · HOSTING STATEFUL AI AGENTS',
     goalCount: 7,
-    speed: 0.29,
+    speed: 0.46,
     roadTools: ['K', 'L', 'J'],
     brief: '[K] LLM / App  ·  [L] Idempotent  ·  [J] Stateful AI Agent (Agent Substrate)!',
     takeaway: 'AI agents hold RAM + files yet sit 95% idle — Agent Substrate freezes them to GCS ($0) and thaws in <500ms.',
@@ -172,7 +172,7 @@ const STAGES: StageDef[] = [
     title: 'STAGE 4 · 90s TURBO ARCHITECTURE DASH!',
     goalCount: 999,
     timedSec: 90,
-    speed: 0.44,
+    speed: 0.58,
     roadTools: ['K', 'L', 'J'],
     brief: 'Faster road for 90 seconds! Classify LLMs [K], Idempotent [L], and AI Agents [J]!',
     takeaway: 'You routed 90 seconds of mixed cloud traffic! Next up: Production Boss Battles!',
@@ -729,12 +729,20 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           syncStatus('stage-clear');
         }
       } else {
-        s.stumbleTimer = 0.52;
+        target.missed = true;
+        s.playerHp = Math.max(0, s.playerHp - 1);
+        s.stumbleTimer = 0.48;
         sfxRef.current.wrong();
-        addPopup(hitX, PLAYER_Y - 78, `WRONG TOOL!`, '#f87171');
+        addPopup(hitX, PLAYER_Y - 78, `MISS! -1 ♥`, '#f87171');
         spawnBurst(hitX, PLAYER_Y - 38, '#f87171', 8);
         setTipText(target.problem.wrongHint);
         setTipTone('warn');
+        syncHudNow();
+        if (s.playerHp <= 0) {
+          sfxRef.current.playerHurt();
+          setTipText(`GG! 3 misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
+          syncStatus('stage-failed');
+        }
       }
     },
     [addPopup, markStagePassed, spawnBurst, syncHudNow, syncStatus]
@@ -1190,11 +1198,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
       s.spawnTimer -= dt;
       const maxActive = cfg.timedSec ? 3 : 2;
-      const minZClear = cfg.timedSec ? 0.62 : 0.52;
+      const minZClear = cfg.timedSec ? 0.66 : 0.58;
       const activeUnsolved = s.computers.filter(c => !c.solved && c.z > 0.05);
       if (s.spawnTimer <= 0 && activeUnsolved.length < maxActive && cfg.roadTools) {
         if (s.computers.every(c => c.z < minZClear)) {
-          s.spawnTimer = cfg.timedSec ? 1.15 : 2.0;
+          s.spawnTimer = cfg.timedSec ? 0.85 : Math.max(1.1, 1.4 - (s.stage - 1) * 0.12);
           const lanes = [-0.46, 0, 0.46];
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
           s.computers.push({
@@ -1221,13 +1229,21 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
         if (!comp.solved && !comp.missed && comp.z <= 0.03) {
           comp.missed = true;
-          s.stumbleTimer = 0.52;
+          s.playerHp = Math.max(0, s.playerHp - 1);
+          s.stumbleTimer = 0.48;
           sfxRef.current.wrong();
           const pr = project(comp.lane, 0.04, s.curve);
-          addPopup(pr.x, PLAYER_Y - 72, `USE [${comp.problem.answer}]!`, '#f87171');
+          addPopup(pr.x, PLAYER_Y - 72, `MISS! USE [${comp.problem.answer}]`, '#f87171');
           spawnBurst(pr.x, PLAYER_Y - 26, '#f87171', 8);
           setTipText(comp.problem.wrongHint);
           setTipTone('warn');
+          syncHudNow();
+          if (s.playerHp <= 0) {
+            sfxRef.current.playerHurt();
+            setTipText(`GG! 3 misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
+            syncStatus('stage-failed');
+            return;
+          }
         }
       }
       s.computers = s.computers.filter(c => c.z > -0.15);
@@ -1757,39 +1773,40 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillStyle = '#fde047';
       ctx.fillText(cfg.label.toUpperCase(), 12, 17);
 
+      const hearts = '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, 3 - s.playerHp));
+      ctx.fillStyle = '#f87171';
+      ctx.fillText(hearts, 128, 17);
+
       if (cfg.mode === 'boss') {
-        ctx.fillStyle = '#f87171';
-        const hearts = '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, 3 - s.playerHp));
-        ctx.fillText(`HP ${hearts}`, 132, 17);
         if (cfg.timedSec) {
           ctx.fillStyle = '#94a3b8';
-          ctx.fillText('TIME', 202, 17);
+          ctx.fillText('TIME', 180, 17);
           ctx.fillStyle = s.timeLeft <= 15 ? '#f87171' : '#fde047';
-          ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 238, 17);
+          ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 216, 17);
           ctx.fillStyle = '#94a3b8';
-          ctx.fillText('HITS', 274, 17);
+          ctx.fillText('HITS', 258, 17);
           ctx.fillStyle = '#38bdf8';
-          ctx.fillText(`${s.solvedInStage}`, 308, 17);
+          ctx.fillText(`${s.solvedInStage}`, 294, 17);
         } else {
           ctx.fillStyle = '#94a3b8';
-          ctx.fillText('HITS', 216, 17);
+          ctx.fillText('HITS', 186, 17);
           ctx.fillStyle = '#38bdf8';
-          ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 254, 17);
+          ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 224, 17);
         }
       } else if (cfg.timedSec) {
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('TIME', 148, 17);
+        ctx.fillText('TIME', 180, 17);
         ctx.fillStyle = s.timeLeft <= 15 ? '#f87171' : '#fde047';
-        ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 186, 17);
+        ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 216, 17);
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('SOLVED', 234, 17);
+        ctx.fillText('OK', 258, 17);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`${s.solvedInStage}`, 286, 17);
+        ctx.fillText(`${s.solvedInStage}`, 280, 17);
       } else {
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('SOLVED', 152, 17);
+        ctx.fillText('SOLVED', 182, 17);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 206, 17);
+        ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 236, 17);
       }
 
       ctx.fillStyle = '#94a3b8';
@@ -1895,13 +1912,19 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         } else if (curStatus === 'stage-failed') {
           ctx.fillStyle = '#f87171';
           ctx.font = 'bold 28px monospace';
-          ctx.fillText('KNOCKED OUT BY BOSS!', CANVAS_W / 2, 158);
+          ctx.fillText(cfg.mode === 'boss' ? 'GG! KNOCKED OUT BY BOSS!' : 'GG! 3 MISSES!', CANVAS_W / 2, 158);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '13px monospace';
-          ctx.fillText('Dodge red bolts with ←/→ (or A/D) and jump over ground waves with SPACE!', CANVAS_W / 2, 200);
+          ctx.fillText(
+            cfg.mode === 'boss'
+              ? 'Dodge red bolts with ←/→ (or A/D) and jump over ground waves with SPACE!'
+              : '3 misses or wrong tools ends the run — match each workload to its cloud tool!',
+            CANVAS_W / 2,
+            200
+          );
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText(`Press SPACE to retry Stage ${s.stage}`, CANVAS_W / 2, 254);
+          ctx.fillText(`Press SPACE or R to replay Stage ${s.stage}`, CANVAS_W / 2, 254);
         } else if (curStatus === 'victory') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 28px monospace';
