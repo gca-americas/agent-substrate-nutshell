@@ -609,6 +609,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     goal: 5,
     timeLeft: 0,
     playerHp: 3,
+    playerMaxHp: 3,
     bossHp: 4,
     bossMaxHp: 4,
     highScore: (() => {
@@ -633,6 +634,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     playerX: 0,
     playerTargetX: null as number | null,
     playerHp: 3,
+    playerMaxHp: 3,
     invulnTimer: 0,
     jumpZ: 0,
     jumpVz: 0,
@@ -687,6 +689,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       goal: s.stageGoal,
       timeLeft: Math.max(0, Math.ceil(s.timeLeft)),
       playerHp: s.playerHp,
+      playerMaxHp: s.playerMaxHp,
       bossHp: s.bossHp,
       bossMaxHp: s.bossMaxHp,
       highScore: Math.floor(s.highScore),
@@ -744,7 +747,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       s.speed = cfg.speed;
       s.playerX = 0;
       s.playerTargetX = null;
-      s.playerHp = 3;
+      const maxLives = cfg.timedSec ? 9 : 3;
+      s.playerHp = maxLives;
+      s.playerMaxHp = maxLives;
       s.invulnTimer = 0;
       s.jumpZ = 0;
       s.jumpVz = 0;
@@ -845,7 +850,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         syncHudNow();
         if (s.playerHp <= 0) {
           sfxRef.current.playerHurt();
-          setTipText(`GG! 3 misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
+          setTipText(`GG! ${s.playerMaxHp} misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
           syncStatus('stage-failed');
         }
       }
@@ -1211,7 +1216,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               spawnBurst(playerScreenX, playerScreenY, '#f87171', 12);
               syncHudNow();
               if (s.playerHp <= 0) {
-                setTipText('Hit 3 times! Dodge Boss bolts with ←/→ (or A/D) and Space to jump — press SPACE to retry!');
+                setTipText(`Hit ${s.playerMaxHp} times! Dodge Boss bolts with ←/→ (or A/D) and Space to jump — press SPACE to retry!`);
                 setTipTone('warn');
                 syncStatus('stage-failed');
                 return;
@@ -1383,7 +1388,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           syncHudNow();
           if (s.playerHp <= 0) {
             sfxRef.current.playerHurt();
-            setTipText(`GG! 3 misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
+            setTipText(`GG! ${s.playerMaxHp} misses on Stage ${s.stage} — press SPACE or R to replay Stage ${s.stage}!`);
             syncStatus('stage-failed');
             return;
           }
@@ -1948,7 +1953,10 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillStyle = '#fde047';
       ctx.fillText(cfg.label.toUpperCase(), 12, 17);
 
-      const hearts = '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, 3 - s.playerHp));
+      const hearts =
+        s.playerMaxHp > 3
+          ? `♥×${s.playerHp}`
+          : '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, s.playerMaxHp - s.playerHp));
       ctx.fillStyle = '#f87171';
       ctx.fillText(hearts, 128, 17);
 
@@ -2094,7 +2102,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         } else if (curStatus === 'stage-failed') {
           ctx.fillStyle = '#f87171';
           ctx.font = 'bold 28px monospace';
-          ctx.fillText(cfg.mode === 'boss' ? 'GG! KNOCKED OUT BY BOSS!' : 'GG! 3 MISSES!', CANVAS_W / 2, 158);
+          ctx.fillText(cfg.mode === 'boss' ? 'GG! KNOCKED OUT BY BOSS!' : `GG! ${s.playerMaxHp} MISSES!`, CANVAS_W / 2, 158);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '13px monospace';
           ctx.fillText(
@@ -2102,7 +2110,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               ? cfg.stage === 9
                 ? 'Dodge red bolts with ←/→ and jump over ground waves with SPACE!'
                 : 'Dodge red bolts with ←/→ (or A/D) while throwing the right Substrate tool!'
-              : '3 misses or wrong tools ends the run — match each workload to its cloud tool!',
+              : `${s.playerMaxHp} misses or wrong tools ends the run — match each workload to its cloud tool!`,
             CANVAS_W / 2,
             200
           );
