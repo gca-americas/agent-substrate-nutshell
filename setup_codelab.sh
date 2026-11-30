@@ -50,7 +50,7 @@ command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || die \
 
 if [ ! -d web/node_modules ]; then
     info "installing web/node_modules"
-    (cd web && npm install --silent)
+    (cd web && npm install --no-audit --no-fund --registry=https://registry.npmjs.org)
 fi
 tick "node $(node --version) · npm $(npm --version)"
 

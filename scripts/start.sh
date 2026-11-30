@@ -95,7 +95,7 @@ fi
 if [ -f "$ROOT_DIR/web/package.json" ]; then
   if [ ! -d "$ROOT_DIR/web/node_modules" ]; then
     echo "  • Installing frontend dependencies..."
-    (cd "$ROOT_DIR/web" && npm install --silent)
+    (cd "$ROOT_DIR/web" && npm install --no-audit --no-fund --registry=https://registry.npmjs.org)
   fi
   echo "  • Starting Workbench UI on port $FRONTEND_PORT..."
   (
