@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shield,
   Volume2,
   VolumeX,
   X,
@@ -18,18 +19,50 @@ interface Props {
   labState: LabState | null;
 }
 
-type GameStatus = 'ready' | 'playing' | 'paused' | 'stage-clear' | 'gameover';
+type GameStatus = 'ready' | 'stage-intro' | 'playing' | 'paused' | 'stage-clear' | 'victory' | 'gameover';
+type RoadTool = 'K' | 'L' | 'J';
+type BossTool = '1' | '2' | '3' | '4';
 
-interface TrackObject {
+interface RoadProblem {
+  label: string;
+  sub: string;
+  answer: RoadTool;
+  badgeColor: string;
+  successTip: string;
+  wrongHint: string;
+}
+
+interface BossProblem {
+  title: string;
+  desc: string;
+  answer: BossTool;
+  color: string;
+  successTip: string;
+  wrongHint: string;
+}
+
+interface TrackComputer {
   id: number;
-  kind: 'pc-money' | 'pc' | 'flag';
-  lane: number; // -0.78 .. 0.78 in road coordinates
-  z: number; // 1.0 (horizon) -> 0.0 (player) -> -0.15 (behind)
-  width: number; // road-space half-width
-  moneyPop: number; // 0..1 jump height of dollar bundle popping out of PC
+  lane: number;
+  z: number; // 1.0 (horizon) -> 0.0 (player)
+  problem: RoadProblem;
+  moneyPop: number;
+  solved: boolean;
   moneyCollected: boolean;
-  cleared: boolean;
-  hit: boolean;
+  missed: boolean;
+}
+
+interface BossProjectile {
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  t: number; // 0..1
+  tool: BossTool;
+  color: string;
+  label: string;
 }
 
 interface FloatingPopup {
@@ -37,7 +70,7 @@ interface FloatingPopup {
   y: number;
   text: string;
   color: string;
-  life: number; // 0..1
+  life: number;
 }
 
 interface Particle {
@@ -50,19 +83,175 @@ interface Particle {
   life: number;
 }
 
-const STAGE_NAMES = [
-  'GKE NODE',
-  'gVISOR POOL',
-  'GCS SNAPSHOT',
-  'ZERO-SECRETS',
-  'WARM THAW',
+const CANVAS_W = 680;
+const CANVAS_H = 390;
+const HORIZON_Y = 126;
+const PLAYER_Y = 336;
+const HIGH_SCORE_KEY = 'agent_substrate_academy_best_v2';
+
+const STAGE_CONFIG = [
+  {
+    stage: 1,
+    short: 'S1: K8s',
+    title: 'STAGE 1 · HOST ON KUBERNETES',
+    goalCount: 4,
+    speed: 0.25,
+    tools: ['K'] as RoadTool[],
+    brief: 'Host standard apps & LLMs on Kubernetes. Press [K] to jump over each PC & collect $!',
+    takeaway: 'Kubernetes Deployments & Pods are ideal for stateless web apps and LLM serving.',
+  },
+  {
+    stage: 2,
+    short: 'S2: +Knative',
+    title: 'STAGE 2 · LONG-RUNNING VS. IDEMPOTENT',
+    goalCount: 6,
+    speed: 0.27,
+    tools: ['K', 'L'] as RoadTool[],
+    brief: 'Press [K] for long-running Pods/LLMs · Press [L] for idempotent scale-to-zero jobs!',
+    takeaway: 'Knative scales stateless idempotent jobs to zero ($0 idle), while Pods keep steady apps running.',
+  },
+  {
+    stage: 3,
+    short: 'S3: +Substrate',
+    title: 'STAGE 3 · HOSTING STATEFUL AI AGENTS',
+    goalCount: 7,
+    speed: 0.28,
+    tools: ['K', 'L', 'J'] as RoadTool[],
+    brief: '[K] LLM / App  ·  [L] Idempotent App  ·  [J] Stateful AI Agent (Agent Substrate)!',
+    takeaway: 'AI agents hold RAM + files yet sit 95% idle — Agent Substrate freezes them to GCS ($0) and thaws in <500ms.',
+  },
+  {
+    stage: 4,
+    short: 'S4: Boss',
+    title: 'STAGE 4 · PRODUCTION BOSS BATTLE!',
+    goalCount: 6,
+    speed: 0,
+    tools: [] as RoadTool[],
+    brief: 'The Chaos Boss raises agent problems! Throw the right Substrate tool rock [1–4] to attack!',
+    takeaway: 'gVisor isolates code, atenet-egress protects secrets, WorkerPool scales warm Pods, and GCS Snapshots save idle RAM!',
+  },
 ];
 
-const CANVAS_W = 640;
-const CANVAS_H = 390;
-const HORIZON_Y = 128;
-const PLAYER_Y = 336;
-const HIGH_SCORE_KEY = 'agent_dash_high_score_v1';
+const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
+  K: [
+    {
+      label: 'HOST LLM',
+      sub: 'GPU serving',
+      answer: 'K',
+      badgeColor: '#38bdf8',
+      successTip: '✓ K8s Pod + Inference Gateway serves LLMs reliably!',
+      wrongHint: 'LLMs & steady apps belong on [K] K8s Pod!',
+    },
+    {
+      label: 'LONG-RUNNING APP',
+      sub: 'steady web API',
+      answer: 'K',
+      badgeColor: '#38bdf8',
+      successTip: '✓ K8s Deployment keeps steady web APIs always on!',
+      wrongHint: 'Long-running apps need [K] K8s Pod!',
+    },
+    {
+      label: 'STATELESS API',
+      sub: 'always-on service',
+      answer: 'K',
+      badgeColor: '#38bdf8',
+      successTip: '✓ K8s Deployment scales stateless APIs cleanly!',
+      wrongHint: 'Use [K] K8s Pod for steady stateless APIs!',
+    },
+  ],
+  L: [
+    {
+      label: 'IDEMPOTENT APP',
+      sub: 'bursty webhook',
+      answer: 'L',
+      badgeColor: '#fbbf24',
+      successTip: '✓ Knative scales stateless idempotent apps to $0!',
+      wrongHint: 'Idempotent bursty jobs fit [L] Knative!',
+    },
+    {
+      label: 'EVENT WORKER',
+      sub: 'stateless batch',
+      answer: 'L',
+      badgeColor: '#fbbf24',
+      successTip: '✓ Knative handles stateless event bursts with $0 idle!',
+      wrongHint: 'Stateless event bursts belong on [L] Knative!',
+    },
+  ],
+  J: [
+    {
+      label: 'AI AGENT (95% IDLE)',
+      sub: 'RAM + /workspace',
+      answer: 'J',
+      badgeColor: '#34d399',
+      successTip: '✓ Agent Substrate snapshots RAM + disk to GCS ($0 idle)!',
+      wrongHint: 'Stateful AI agents need [J] Agent Substrate!',
+    },
+    {
+      label: 'ALICE · ADK AGENT',
+      sub: 'multi-turn memory',
+      answer: 'J',
+      badgeColor: '#34d399',
+      successTip: '✓ Substrate preserves InMemorySessionService across thaw!',
+      wrongHint: 'Knative wipes RAM & Pods waste it — use [J] Substrate!',
+    },
+    {
+      label: 'BOB · CODE AGENT',
+      sub: 'runs pytest & bash',
+      answer: 'J',
+      badgeColor: '#34d399',
+      successTip: '✓ Substrate sandboxes Bob in gVisor on a shared warm Pod!',
+      wrongHint: 'Untrusted coding agents need [J] Agent Substrate!',
+    },
+  ],
+};
+
+const BOSS_PROBLEMS: BossProblem[] = [
+  {
+    title: 'UNTRUSTED CODE / SECURITY!',
+    desc: 'Agent runs arbitrary Python & bash syscalls!',
+    answer: '1',
+    color: '#f87171',
+    successTip: '✓ DIRECT HIT! gVisor traps untrusted syscalls in user space!',
+    wrongHint: 'Blocked! Untrusted code & security requires [1] gVisor!',
+  },
+  {
+    title: 'SECRET LEAK / SECURE DATA!',
+    desc: 'Stop sandboxes from holding GCP credentials!',
+    answer: '2',
+    color: '#c084fc',
+    successTip: '✓ DIRECT HIT! atenet-egress injects OAuth outside the sandbox!',
+    wrongHint: 'Blocked! Protecting credentials needs [2] atenet-egress!',
+  },
+  {
+    title: 'LOTS OF AGENTS AT SCALE!',
+    desc: '1,000s of users need warm Pods without etcd churn!',
+    answer: '3',
+    color: '#38bdf8',
+    successTip: '✓ DIRECT HIT! WorkerPool shares warm Pods across many Actors!',
+    wrongHint: 'Blocked! Scaling many agents requires [3] WorkerPool!',
+  },
+  {
+    title: '95% IDLE RAM BURN!',
+    desc: 'Agents wait on humans & LLMs — stop paying 24/7!',
+    answer: '4',
+    color: '#4ade80',
+    successTip: '✓ DIRECT HIT! GCS Snapshots freeze RAM + files at $0 compute!',
+    wrongHint: 'Blocked! Saving idle RAM + disk needs [4] GCS Snapshot!',
+  },
+];
+
+const BOSS_TOOLS: { key: BossTool; name: string; tag: string; color: string }[] = [
+  { key: '1', name: 'gVisor', tag: 'Security', color: '#f87171' },
+  { key: '2', name: 'atenet-egress', tag: 'Secure Data', color: '#c084fc' },
+  { key: '3', name: 'WorkerPool', tag: 'Lots of Agents', color: '#38bdf8' },
+  { key: '4', name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
+];
+
+const ROAD_TOOL_META: Record<RoadTool, { name: string; desc: string; color: string }> = {
+  K: { name: 'K8s Pod', desc: 'LLM / Steady App', color: '#38bdf8' },
+  L: { name: 'Knative', desc: 'Idempotent App', color: '#fbbf24' },
+  J: { name: 'Substrate', desc: 'Stateful AI Agent', color: '#34d399' },
+};
 
 class RetroSfx {
   private ctx: AudioContext | null = null;
@@ -71,7 +260,9 @@ class RetroSfx {
   private ensureCtx(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AC) this.ctx = new AC();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -80,7 +271,14 @@ class RetroSfx {
     return this.ctx;
   }
 
-  private beep(freq: number, endFreq: number, dur: number, type: OscillatorType = 'square', gainVal = 0.06, delay = 0) {
+  private beep(
+    freq: number,
+    endFreq: number,
+    dur: number,
+    type: OscillatorType = 'square',
+    gainVal = 0.055,
+    delay = 0
+  ) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const t0 = ctx.currentTime + delay;
@@ -100,49 +298,58 @@ class RetroSfx {
   }
 
   jump() {
-    this.beep(260, 620, 0.13, 'square', 0.055);
+    this.beep(260, 580, 0.12, 'square', 0.05);
   }
 
   money() {
-    this.beep(784, 784, 0.07, 'square', 0.06, 0);
-    this.beep(1046, 1318, 0.12, 'square', 0.06, 0.065);
+    this.beep(784, 784, 0.065, 'square', 0.055, 0);
+    this.beep(1046, 1318, 0.11, 'square', 0.055, 0.06);
   }
 
-  flag() {
-    this.beep(523, 523, 0.06, 'triangle', 0.08, 0);
-    this.beep(659, 659, 0.06, 'triangle', 0.08, 0.06);
-    this.beep(1046, 1046, 0.12, 'triangle', 0.08, 0.12);
+  throwRock() {
+    this.beep(320, 740, 0.14, 'triangle', 0.07);
   }
 
-  stumble() {
-    this.beep(190, 75, 0.22, 'sawtooth', 0.07);
+  bossHit() {
+    this.beep(150, 55, 0.16, 'sawtooth', 0.08, 0);
+    this.beep(880, 1175, 0.12, 'square', 0.055, 0.08);
+  }
+
+  wrong() {
+    this.beep(185, 90, 0.2, 'sawtooth', 0.065);
   }
 
   stageClear() {
-    const notes = [523, 659, 784, 1046];
-    notes.forEach((n, i) => this.beep(n, n, 0.11, 'square', 0.06, i * 0.095));
+    [523, 659, 784, 1046].forEach((n, i) => this.beep(n, n, 0.1, 'square', 0.055, i * 0.09));
   }
 
-  gameOver() {
-    const notes = [392, 349, 311, 261];
-    notes.forEach((n, i) => this.beep(n, n * 0.94, 0.16, 'sawtooth', 0.055, i * 0.14));
+  victory() {
+    [523, 659, 784, 1046, 784, 1046, 1318].forEach((n, i) =>
+      this.beep(n, n, 0.11, 'square', 0.06, i * 0.085)
+    );
   }
 }
 
 export function AgentAdventureGame({ open, onClose, labState }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sfxRef = useRef<RetroSfx>(new RetroSfx());
-  const keysRef = useRef({ left: false, right: false, jumpQueued: false });
+  const keysRef = useRef({ left: false, right: false });
 
   const [status, setStatus] = useState<GameStatus>('ready');
   const statusRef = useRef<GameStatus>('ready');
   const [muted, setMuted] = useState(false);
+  const [stageNum, setStageNum] = useState(1);
+  const [tipText, setTipText] = useState(
+    'Pick the right cloud tool for each incoming workload — jump over PCs & collect popping $!'
+  );
+  const [tipTone, setTipTone] = useState<'neutral' | 'good' | 'warn'>('neutral');
   const [hud, setHud] = useState({
     score: 0,
     savedDollars: 0,
-    stage: 1,
-    timeLeft: 45,
-    distLeft: 1000,
+    solved: 0,
+    goal: 4,
+    bossHp: 6,
+    bossMaxHp: 6,
     highScore: (() => {
       try {
         return Number(localStorage.getItem(HIGH_SCORE_KEY) || '0') || 0;
@@ -152,33 +359,42 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     })(),
   });
 
-  // Mutable simulation state kept in a ref for smooth 60fps Canvas rendering
   const simRef = useRef({
     stage: 1,
     score: 0,
     savedDollars: 0,
     highScore: hud.highScore,
-    timeLeft: 45,
-    stageLength: 1000,
-    distTraveled: 0,
-    speed: 0.36, // road z-units per second (max ~0.82)
-    turboTimer: 0,
-    playerX: 0, // -0.92 .. 0.92
-    playerVx: 0,
-    jumpZ: 0, // height off ground (0..1.2)
+    solvedInStage: 0,
+    stageGoal: 4,
+    speed: 0.25,
+    playerX: 0,
+    playerTargetX: null as number | null,
+    jumpZ: 0,
     jumpVz: 0,
     stumbleTimer: 0,
     stridePhase: 0,
     roadScroll: 0,
     curve: 0,
     curveTarget: 0,
-    curveTimer: 2.2,
-    spawnTimer: 0.7,
+    curveTimer: 3.0,
+    spawnTimer: 0.45,
     nextObjId: 1,
-    objects: [] as TrackObject[],
+    computers: [] as TrackComputer[],
     popups: [] as FloatingPopup[],
     particles: [] as Particle[],
     stageClearTimer: 0,
+    // Boss battle state (Stage 4)
+    bossX: CANVAS_W / 2,
+    bossDir: 1,
+    bossHp: 6,
+    bossMaxHp: 6,
+    bossFlash: 0,
+    bossShieldFlash: 0,
+    bossProblemIdx: 0,
+    bossProblem: BOSS_PROBLEMS[0],
+    bossQueue: [] as number[],
+    projectiles: [] as BossProjectile[],
+    aimX: CANVAS_W / 2,
     hudSyncAccum: 0,
   });
 
@@ -197,57 +413,203 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         // ignore
       }
     }
+    setStageNum(s.stage);
     setHud({
       score: Math.floor(s.score),
       savedDollars: s.savedDollars,
-      stage: s.stage,
-      timeLeft: Math.max(0, Math.ceil(s.timeLeft)),
-      distLeft: Math.max(0, Math.ceil(s.stageLength - s.distTraveled)),
+      solved: s.solvedInStage,
+      goal: s.stageGoal,
+      bossHp: s.bossHp,
+      bossMaxHp: s.bossMaxHp,
       highScore: Math.floor(s.highScore),
     });
   }, []);
 
-  const resetGame = useCallback(
-    (autoStart: boolean) => {
+  const spawnBurst = useCallback((x: number, y: number, color: string, count = 12) => {
+    const s = simRef.current;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.45;
+      const spd = 45 + Math.random() * 95;
+      s.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 45,
+        color,
+        size: 3 + Math.random() * 3.5,
+        life: 1,
+      });
+    }
+  }, []);
+
+  const addPopup = useCallback((x: number, y: number, text: string, color: string) => {
+    simRef.current.popups.push({ x, y, text, color, life: 1.1 });
+  }, []);
+
+  const nextBossProblem = useCallback(() => {
+    const s = simRef.current;
+    if (s.bossQueue.length === 0) {
+      // Ensure all 4 core problems appear cleanly before repeating
+      s.bossQueue = [0, 1, 2, 3];
+      for (let i = s.bossQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [s.bossQueue[i], s.bossQueue[j]] = [s.bossQueue[j], s.bossQueue[i]];
+      }
+    }
+    const idx = s.bossQueue.shift() ?? 0;
+    s.bossProblemIdx = idx;
+    s.bossProblem = BOSS_PROBLEMS[idx];
+  }, []);
+
+  const startStage = useCallback(
+    (targetStage: number, resetScore: boolean, showIntro = true) => {
+      const cfg = STAGE_CONFIG[Math.max(0, Math.min(STAGE_CONFIG.length - 1, targetStage - 1))];
       const s = simRef.current;
-      s.stage = 1;
-      s.score = 0;
-      s.savedDollars = 0;
-      s.timeLeft = 45;
-      s.stageLength = 1000;
-      s.distTraveled = 0;
-      s.speed = 0.42;
-      s.turboTimer = 0;
+      s.stage = cfg.stage;
+      if (resetScore) {
+        s.score = 0;
+        s.savedDollars = 0;
+      }
+      s.solvedInStage = 0;
+      s.stageGoal = cfg.goalCount;
+      s.speed = cfg.speed;
       s.playerX = 0;
-      s.playerVx = 0;
+      s.playerTargetX = null;
       s.jumpZ = 0;
       s.jumpVz = 0;
       s.stumbleTimer = 0;
-      s.stridePhase = 0;
-      s.roadScroll = 0;
       s.curve = 0;
       s.curveTarget = 0;
-      s.curveTimer = 2.0;
-      s.spawnTimer = 0.55;
-      s.objects = [];
+      s.curveTimer = 3.2;
+      s.spawnTimer = 0.35;
+      s.computers = [];
       s.popups = [];
       s.particles = [];
-      s.stageClearTimer = 0;
-      keysRef.current = { left: false, right: false, jumpQueued: false };
-      syncStatus(autoStart ? 'playing' : 'ready');
+      s.projectiles = [];
+      s.bossX = CANVAS_W / 2;
+      s.bossDir = 1;
+      s.bossHp = cfg.goalCount;
+      s.bossMaxHp = cfg.goalCount;
+      s.bossFlash = 0;
+      s.bossShieldFlash = 0;
+      s.bossQueue = [0, 1, 2, 3];
+      nextBossProblem();
+      setTipText(cfg.brief);
+      setTipTone('neutral');
+      syncStatus(showIntro ? 'stage-intro' : 'playing');
       syncHudNow();
     },
-    [syncHudNow, syncStatus]
+    [nextBossProblem, syncHudNow, syncStatus]
+  );
+
+  const resetGame = useCallback(
+    (autoPlay = true) => {
+      startStage(1, true, !autoPlay);
+    },
+    [startStage]
+  );
+
+  // Player uses a Road Tool key: K (K8s), L (Knative), or J (Agent Substrate)
+  const triggerRoadTool = useCallback(
+    (tool: RoadTool) => {
+      const s = simRef.current;
+      if (statusRef.current === 'ready' || statusRef.current === 'stage-intro') {
+        syncStatus('playing');
+      }
+      if (statusRef.current !== 'playing' || s.stage >= 4) return;
+
+      const cfg = STAGE_CONFIG[s.stage - 1];
+      if (!cfg.tools.includes(tool)) return;
+
+      // Always jump crisply when deploying a tool!
+      if (s.jumpZ <= 0.05) {
+        s.jumpVz = 2.6;
+        sfxRef.current.jump();
+      }
+
+      // Find the nearest unsolved approaching computer in a generous decision window
+      const candidates = s.computers
+        .filter(c => !c.solved && !c.missed && c.z > -0.02 && c.z < 0.78)
+        .sort((a, b) => a.z - b.z);
+      const target = candidates[0];
+      if (!target) return;
+
+      // Gently glide agent into the computer's lane so keyboard & click players both land cleanly
+      s.playerTargetX = target.lane;
+
+      const hitX = CANVAS_W / 2 + target.lane * 170;
+      if (target.problem.answer === tool) {
+        target.solved = true;
+        target.moneyCollected = true;
+        target.moneyPop = 1;
+        s.solvedInStage += 1;
+        const pts = tool === 'J' ? 250 : tool === 'L' ? 150 : 100;
+        s.score += pts;
+        s.savedDollars += tool === 'J' ? 200 : 100;
+        sfxRef.current.money();
+        addPopup(hitX, PLAYER_Y - 92, `+$${tool === 'J' ? 200 : 100} · ${ROAD_TOOL_META[tool].name}!`, '#4ade80');
+        spawnBurst(hitX, PLAYER_Y - 62, '#4ade80', 14);
+        setTipText(target.problem.successTip);
+        setTipTone('good');
+        syncHudNow();
+
+        if (s.solvedInStage >= s.stageGoal) {
+          s.stageClearTimer = 2.6;
+          sfxRef.current.stageClear();
+          setTipText(`Stage ${s.stage} Clear! ${cfg.takeaway}`);
+          setTipTone('good');
+          syncStatus('stage-clear');
+        }
+      } else {
+        s.stumbleTimer = 0.55;
+        sfxRef.current.wrong();
+        addPopup(hitX, PLAYER_Y - 78, `TRY AGAIN!`, '#f87171');
+        spawnBurst(hitX, PLAYER_Y - 38, '#f87171', 8);
+        setTipText(target.problem.wrongHint);
+        setTipTone('warn');
+      }
+    },
+    [addPopup, spawnBurst, syncHudNow, syncStatus]
+  );
+
+  // Player throws a Substrate Tool rock at the Stage 4 Boss!
+  const throwBossTool = useCallback(
+    (tool: BossTool) => {
+      const s = simRef.current;
+      if (statusRef.current === 'stage-intro') {
+        syncStatus('playing');
+      }
+      if (statusRef.current !== 'playing' || s.stage !== 4) return;
+      if (s.projectiles.length >= 2) return;
+
+      const meta = BOSS_TOOLS.find(t => t.key === tool)!;
+      const startX = CANVAS_W / 2 + s.playerX * 190;
+      const startY = PLAYER_Y - 46;
+      s.jumpVz = Math.max(s.jumpVz, 1.5);
+      sfxRef.current.throwRock();
+
+      s.projectiles.push({
+        x: startX,
+        y: startY,
+        startX,
+        startY,
+        targetX: s.bossX,
+        targetY: 146,
+        t: 0,
+        tool,
+        color: meta.color,
+        label: meta.name,
+      });
+    },
+    [syncStatus]
   );
 
   const togglePause = useCallback(() => {
     if (statusRef.current === 'playing') {
       syncStatus('paused');
-    } else if (statusRef.current === 'paused') {
+    } else if (statusRef.current === 'paused' || statusRef.current === 'stage-intro' || statusRef.current === 'ready') {
       syncStatus('playing');
-    } else if (statusRef.current === 'ready') {
-      syncStatus('playing');
-    } else if (statusRef.current === 'gameover') {
+    } else if (statusRef.current === 'gameover' || statusRef.current === 'victory') {
       resetGame(true);
     }
   }, [resetGame, syncStatus]);
@@ -260,7 +622,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     });
   }, []);
 
-  // Auto-pause when the overlay is closed
   useEffect(() => {
     if (!open && statusRef.current === 'playing') {
       syncStatus('paused');
@@ -287,33 +648,56 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         resetGame(true);
         return;
       }
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (statusRef.current === 'ready') {
+          startStage(1, true, true);
+        } else if (statusRef.current === 'stage-intro') {
+          syncStatus('playing');
+        } else if (statusRef.current === 'stage-clear') {
+          startStage(simRef.current.stage + 1, false, true);
+        } else if (statusRef.current === 'victory' || statusRef.current === 'gameover') {
+          resetGame(true);
+        } else if (statusRef.current === 'playing' && simRef.current.stage < 4) {
+          // Space jumps freely in road stages
+          if (simRef.current.jumpZ <= 0.05) {
+            simRef.current.jumpVz = 2.55;
+            sfxRef.current.jump();
+          }
+        }
+        return;
+      }
+
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
         keysRef.current.left = true;
+        simRef.current.playerTargetX = null;
       }
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         e.preventDefault();
         keysRef.current.right = true;
+        simRef.current.playerTargetX = null;
       }
-      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-        e.preventDefault();
-        if (statusRef.current === 'ready') {
-          syncStatus('playing');
-        } else if (statusRef.current === 'gameover') {
-          resetGame(true);
-          return;
+
+      // Stages 1-3 tool keys: K, L, J
+      const up = e.key.toUpperCase();
+      if (simRef.current.stage < 4) {
+        if (up === 'K' || up === 'L' || up === 'J') {
+          e.preventDefault();
+          triggerRoadTool(up as RoadTool);
         }
-        keysRef.current.jumpQueued = true;
+      } else {
+        // Stage 4 Boss tool keys: 1, 2, 3, 4
+        if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+          e.preventDefault();
+          throwBossTool(e.key as BossTool);
+        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        keysRef.current.left = false;
-      }
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        keysRef.current.right = false;
-      }
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysRef.current.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysRef.current.right = false;
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -322,295 +706,243 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [open, onClose, resetGame, syncStatus, togglePause]);
+  }, [open, onClose, resetGame, startStage, syncStatus, throwBossTool, togglePause, triggerRoadTool]);
 
-  // Main 60fps simulation + renderer loop
+  // Main 60fps simulation + Canvas renderer
   useEffect(() => {
     if (!open) return;
     let rafId = 0;
     let lastTs = performance.now();
 
     const project = (roadX: number, z: number, curve: number) => {
-      // z = 1 at horizon, z = 0 at player line
       const clampedZ = Math.max(-0.18, Math.min(1.05, z));
-      const depth = 1 - clampedZ; // 0 at horizon, 1 at player
-      const persp = 0.14 + 0.86 * Math.pow(Math.max(0, depth), 1.68);
-      const y = HORIZON_Y + (PLAYER_Y - HORIZON_Y) * Math.pow(Math.max(0, depth), 1.55);
-      const roadHalfW = 36 + 264 * persp;
-      const curveOffset = curve * Math.pow(clampedZ, 2) * 145;
+      const depth = 1 - clampedZ;
+      const persp = 0.16 + 0.84 * Math.pow(Math.max(0, depth), 1.55);
+      const y = HORIZON_Y + (PLAYER_Y - HORIZON_Y) * Math.pow(Math.max(0, depth), 1.48);
+      const roadHalfW = 40 + 270 * persp;
+      const curveOffset = curve * Math.pow(clampedZ, 2) * 120;
       const centerX = CANVAS_W / 2 + curveOffset;
       const x = centerX + roadX * roadHalfW;
       return { x, y, scale: persp, roadHalfW, centerX };
     };
 
-    const spawnBurst = (x: number, y: number, color: string, count = 10) => {
-      const s = simRef.current;
-      for (let i = 0; i < count; i++) {
-        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-        const spd = 45 + Math.random() * 95;
-        s.particles.push({
-          x,
-          y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 45,
-          color,
-          size: 3 + Math.random() * 3,
-          life: 1,
-        });
+    const pickProblemForStage = (stage: number): RoadProblem => {
+      const cfg = STAGE_CONFIG[stage - 1];
+      const pool: RoadProblem[] = [];
+      for (const tool of cfg.tools) {
+        // Weight newer tools slightly higher so learners practice the new concept!
+        const weight = tool === cfg.tools[cfg.tools.length - 1] ? 2 : 1;
+        for (let w = 0; w < weight; w++) {
+          pool.push(...ROAD_PROBLEMS[tool]);
+        }
       }
-    };
-
-    const addPopup = (x: number, y: number, text: string, color: string) => {
-      simRef.current.popups.push({ x, y, text, color, life: 1 });
+      return pool[Math.floor(Math.random() * pool.length)];
     };
 
     const update = (dt: number) => {
       const s = simRef.current;
       const curStatus = statusRef.current;
 
+      // Update floating popups & particles in all states
+      for (const p of s.popups) {
+        p.y -= 36 * dt;
+        p.life -= dt * 0.95;
+      }
+      s.popups = s.popups.filter(p => p.life > 0);
+      for (const pt of s.particles) {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 210 * dt;
+        pt.life -= dt * 1.45;
+      }
+      s.particles = s.particles.filter(pt => pt.life > 0);
+
       if (curStatus === 'stage-clear') {
         s.stageClearTimer -= dt;
-        s.stridePhase += dt * 10;
+        s.stridePhase += dt * 8;
         if (s.stageClearTimer <= 0) {
-          s.stage += 1;
-          s.stageLength = 1000 + (s.stage - 1) * 200;
-          s.distTraveled = 0;
-          s.timeLeft = Math.max(36, 46 - (s.stage - 1) * 2);
-          s.speed = 0.44 + Math.min(0.18, (s.stage - 1) * 0.04);
-          s.objects = [];
-          s.curve = 0;
-          s.curveTarget = 0;
-          s.spawnTimer = 0.6;
-          syncStatus('playing');
-          syncHudNow();
+          if (s.stage < 4) {
+            startStage(s.stage + 1, false, true);
+          } else {
+            syncStatus('victory');
+          }
         }
         return;
       }
 
       if (curStatus !== 'playing') return;
 
-      // Countdown & stage progression
-      s.timeLeft -= dt;
-      if (s.timeLeft <= 0) {
-        s.timeLeft = 0;
-        sfxRef.current.gameOver();
-        syncStatus('gameover');
-        syncHudNow();
-        return;
-      }
-
-      // Curve dynamics (gentle Antarctic Adventure bends)
-      s.curveTimer -= dt;
-      if (s.curveTimer <= 0) {
-        s.curveTimer = 2.4 + Math.random() * 2.6;
-        const dirs = [-0.65, -0.35, 0, 0, 0.35, 0.65];
-        s.curveTarget = dirs[Math.floor(Math.random() * dirs.length)];
-      }
-      s.curve += (s.curveTarget - s.curve) * Math.min(1, dt * 1.4);
-
-      // Speed control
-      if (s.turboTimer > 0) s.turboTimer = Math.max(0, s.turboTimer - dt);
-      const baseMax = 0.66 + Math.min(0.22, (s.stage - 1) * 0.05) + (s.turboTimer > 0 ? 0.18 : 0);
-      if (s.stumbleTimer > 0) {
-        s.stumbleTimer = Math.max(0, s.stumbleTimer - dt);
-        s.speed = Math.max(0.16, s.speed - dt * 1.1);
-      } else {
-        s.speed += (baseMax - s.speed) * Math.min(1, dt * 1.6);
-      }
-
-      // Advance distance & road stripes
-      const metersDelta = s.speed * 135 * dt;
-      s.distTraveled += metersDelta;
-      s.roadScroll = (s.roadScroll + s.speed * 3.8 * dt) % 1;
-      s.stridePhase += dt * (8 + s.speed * 16);
-      s.score += metersDelta * 0.5;
-
-      // Stage clear!
-      if (s.distTraveled >= s.stageLength) {
-        const timeBonus = Math.ceil(s.timeLeft) * 50;
-        s.score += 500 + timeBonus;
-        s.stageClearTimer = 2.1;
-        sfxRef.current.stageClear();
-        addPopup(CANVAS_W / 2, 190, `STAGE CLEAR +${500 + timeBonus}!`, '#fde047');
-        spawnBurst(CANVAS_W / 2, 180, '#fde047', 18);
-        syncStatus('stage-clear');
-        syncHudNow();
-        return;
-      }
-
-      // Player horizontal steering + slight curve drift
-      const steerAccel = s.stumbleTimer > 0 ? 1.1 : 3.2;
-      let move = 0;
-      if (keysRef.current.left) move -= 1;
-      if (keysRef.current.right) move += 1;
-      if (move !== 0) {
-        s.playerVx = move * 1.42;
-      } else {
-        s.playerVx *= Math.max(0, 1 - dt * 10);
-      }
-      // Subtle curve centrifugal pull
-      const drift = -s.curve * s.speed * 0.28;
-      s.playerX = Math.max(-0.88, Math.min(0.88, s.playerX + (s.playerVx + drift) * dt * (steerAccel / 2.2)));
-
-      // Jumping physics
-      if (keysRef.current.jumpQueued) {
-        keysRef.current.jumpQueued = false;
-        if (s.jumpZ <= 0.001 && s.stumbleTimer <= 0.1) {
-          s.jumpVz = 2.65;
-          sfxRef.current.jump();
-        }
-      }
+      // Shared jump physics
       if (s.jumpZ > 0 || s.jumpVz !== 0) {
         s.jumpZ += s.jumpVz * dt;
-        s.jumpVz -= 7.4 * dt;
+        s.jumpVz -= 7.2 * dt;
         if (s.jumpZ <= 0) {
           s.jumpZ = 0;
           s.jumpVz = 0;
         }
       }
+      if (s.stumbleTimer > 0) s.stumbleTimer = Math.max(0, s.stumbleTimer - dt);
 
-      // Spawn computers, jumping-money computers, and snapshot flags
-      s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0 && s.stageLength - s.distTraveled > 110) {
-        const minGap = Math.max(0.55, 1.05 - (s.stage - 1) * 0.07);
-        s.spawnTimer = minGap + Math.random() * 0.55;
-        const r = Math.random();
-        const lanes = [-0.62, -0.22, 0.22, 0.62];
-        const lane = lanes[Math.floor(Math.random() * lanes.length)] + (Math.random() - 0.5) * 0.12;
-        if (r < 0.56) {
-          // Retro computer with money jumping out of the monitor!
-          s.objects.push({
-            id: s.nextObjId++,
-            kind: 'pc-money',
-            lane,
-            z: 1.0,
-            width: 0.2,
-            moneyPop: 0,
-            moneyCollected: false,
-            cleared: false,
-            hit: false,
-          });
-        } else if (r < 0.84) {
-          // Plain retro computer obstacle
-          s.objects.push({
-            id: s.nextObjId++,
-            kind: 'pc',
-            lane,
-            z: 1.0,
-            width: 0.19,
-            moneyPop: 0,
-            moneyCollected: false,
-            cleared: false,
-            hit: false,
-          });
-        } else {
-          // Bonus GCS snapshot flag on edge
-          const edgeLane = Math.random() < 0.5 ? -0.7 : 0.7;
-          s.objects.push({
-            id: s.nextObjId++,
-            kind: 'flag',
-            lane: edgeLane,
-            z: 1.0,
-            width: 0.16,
-            moneyPop: 0,
-            moneyCollected: false,
-            cleared: false,
-            hit: false,
-          });
-        }
+      // Player steering
+      let move = 0;
+      if (keysRef.current.left) move -= 1;
+      if (keysRef.current.right) move += 1;
+      if (move !== 0) {
+        s.playerX = Math.max(-0.82, Math.min(0.82, s.playerX + move * 1.45 * dt));
+      } else if (s.playerTargetX !== null) {
+        const diff = s.playerTargetX - s.playerX;
+        s.playerX += diff * Math.min(1, dt * 8);
+        if (Math.abs(diff) < 0.02) s.playerTargetX = null;
       }
 
-      // Update track objects & collisions
-      for (const obj of s.objects) {
-        obj.z -= s.speed * dt * 0.92;
+      // ── STAGE 4: BOSS BATTLE UPDATE ──
+      if (s.stage === 4) {
+        s.stridePhase += dt * 6;
+        // Boss drifts smoothly left & right across the arena
+        s.bossX += s.bossDir * 85 * dt;
+        if (s.bossX > CANVAS_W - 140) s.bossDir = -1;
+        if (s.bossX < 140) s.bossDir = 1;
+        if (s.bossFlash > 0) s.bossFlash = Math.max(0, s.bossFlash - dt);
+        if (s.bossShieldFlash > 0) s.bossShieldFlash = Math.max(0, s.bossShieldFlash - dt);
+        s.aimX = s.bossX;
 
-        // Money pops up dynamically out of pc-money as it approaches (like the seal!)
-        if (obj.kind === 'pc-money' && obj.z < 0.72 && obj.z > -0.05) {
-          const phase = Math.max(0, Math.min(1, (0.72 - obj.z) / 0.62));
-          // Smooth bouncing pop-up curve peaking right as it reaches player
-          obj.moneyPop = Math.sin(phase * Math.PI * 0.85);
-        }
+        // Update thrown tool rocks
+        for (const proj of s.projectiles) {
+          proj.t += dt * 2.15;
+          proj.targetX = s.bossX;
+          const u = Math.min(1, proj.t);
+          proj.x = proj.startX + (proj.targetX - proj.startX) * u;
+          proj.y = proj.startY + (proj.targetY - proj.startY) * u - Math.sin(u * Math.PI) * 58;
 
-        // Player collision window around z in [-0.04, 0.08]
-        if (obj.z < 0.085 && obj.z > -0.045) {
-          const dx = Math.abs(s.playerX - obj.lane);
-          const pPos = project(s.playerX, 0.02, s.curve);
+          if (proj.t >= 1) {
+            if (proj.tool === s.bossProblem.answer) {
+              // DIRECT HIT!
+              s.bossHp = Math.max(0, s.bossHp - 1);
+              s.solvedInStage = s.bossMaxHp - s.bossHp;
+              s.bossFlash = 0.45;
+              s.score += 350;
+              s.savedDollars += 250;
+              sfxRef.current.bossHit();
+              addPopup(s.bossX, 120, `HIT! +$250 (${proj.label})`, '#4ade80');
+              spawnBurst(s.bossX, 146, proj.color, 18);
+              spawnBurst(s.bossX, 140, '#4ade80', 10);
+              setTipText(s.bossProblem.successTip);
+              setTipTone('good');
+              syncHudNow();
 
-          if (obj.kind === 'flag' && !obj.cleared && dx < obj.width + 0.14) {
-            obj.cleared = true;
-            s.score += 300;
-            s.turboTimer = 2.6;
-            sfxRef.current.flag();
-            addPopup(pPos.x, PLAYER_Y - 72, 'GCS THAW +300!', '#38bdf8');
-            spawnBurst(pPos.x, PLAYER_Y - 38, '#38bdf8', 12);
-          } else if (obj.kind === 'pc-money' || obj.kind === 'pc') {
-            if (dx < obj.width + 0.07) {
-              if (s.jumpZ > 0.16) {
-                // Successfully jumped OVER the computer!
-                if (!obj.cleared) {
-                  obj.cleared = true;
-                  if (obj.kind === 'pc-money' && !obj.moneyCollected) {
-                    obj.moneyCollected = true;
-                    s.score += 250;
-                    s.savedDollars += 100;
-                    sfxRef.current.money();
-                    addPopup(pPos.x, PLAYER_Y - 88, '+$100 SAVED!', '#4ade80');
-                    spawnBurst(pPos.x, PLAYER_Y - 62, '#4ade80', 14);
-                  } else {
-                    s.score += 100;
-                    addPopup(pPos.x, PLAYER_Y - 76, 'CLEAR +100', '#fde047');
-                  }
-                }
-              } else if (!obj.hit && !obj.cleared) {
-                // Tripped on the computer!
-                obj.hit = true;
-                s.stumbleTimer = 0.58;
-                s.turboTimer = 0;
-                s.speed = Math.max(0.18, s.speed * 0.45);
-                sfxRef.current.stumble();
-                addPopup(pPos.x, PLAYER_Y - 68, 'COLD START!', '#f87171');
-                spawnBurst(pPos.x, PLAYER_Y - 24, '#f87171', 10);
+              if (s.bossHp <= 0) {
+                sfxRef.current.victory();
+                s.score += 1000;
+                syncHudNow();
+                setTipText('BOSS DEFEATED! You mastered Kubernetes, Knative, and Agent Substrate!');
+                syncStatus('victory');
+              } else {
+                nextBossProblem();
               }
-            } else if (
-              obj.kind === 'pc-money' &&
-              !obj.moneyCollected &&
-              dx < obj.width + 0.18 &&
-              s.jumpZ > 0.22
-            ) {
-              // Generous airborne grab of the jumping money!
-              obj.moneyCollected = true;
-              s.score += 250;
-              s.savedDollars += 100;
-              sfxRef.current.money();
-              addPopup(pPos.x, PLAYER_Y - 88, '+$100 SAVED!', '#4ade80');
-              spawnBurst(pPos.x, PLAYER_Y - 62, '#4ade80', 14);
+            } else {
+              // Wrong tool bounced off shield!
+              s.bossShieldFlash = 0.45;
+              sfxRef.current.wrong();
+              addPopup(s.bossX, 130, `SHIELDED! Wrong tool`, '#f87171');
+              spawnBurst(s.bossX, 150, '#94a3b8', 8);
+              setTipText(s.bossProblem.wrongHint);
+              setTipTone('warn');
             }
           }
         }
+        s.projectiles = s.projectiles.filter(p => p.t < 1);
+        return;
       }
-      s.objects = s.objects.filter(o => o.z > -0.15);
 
-      // Update floating popups & particles
-      for (const p of s.popups) {
-        p.y -= 42 * dt;
-        p.life -= dt * 1.15;
+      // ── STAGES 1–3: ANTARCTIC ADVENTURE ROAD UPDATE (Thoughtful Pace!) ──
+      s.curveTimer -= dt;
+      if (s.curveTimer <= 0) {
+        s.curveTimer = 3.2 + Math.random() * 2.5;
+        const dirs = [-0.4, -0.2, 0, 0, 0.2, 0.4];
+        s.curveTarget = dirs[Math.floor(Math.random() * dirs.length)];
       }
-      s.popups = s.popups.filter(p => p.life > 0);
+      s.curve += (s.curveTarget - s.curve) * Math.min(1, dt * 1.1);
 
-      for (const pt of s.particles) {
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vy += 220 * dt;
-        pt.life -= dt * 1.6;
+      const activeSpeed = s.stumbleTimer > 0 ? s.speed * 0.45 : s.speed;
+      s.roadScroll = (s.roadScroll + activeSpeed * 3.4 * dt) % 1;
+      s.stridePhase += dt * (7 + activeSpeed * 18);
+
+      // Keep 1 clear computer coming at a calm readable pace (max 2 on road far apart)
+      s.spawnTimer -= dt;
+      const activeUnsolved = s.computers.filter(c => !c.solved && c.z > 0.05);
+      if (s.spawnTimer <= 0 && activeUnsolved.length < 2) {
+        const farEnough = s.computers.every(c => c.z < 0.52);
+        if (farEnough) {
+          s.spawnTimer = 2.05;
+          const lanes = [-0.42, 0, 0.42];
+          const lane = lanes[Math.floor(Math.random() * lanes.length)];
+          s.computers.push({
+            id: s.nextObjId++,
+            lane,
+            z: 1.0,
+            problem: pickProblemForStage(s.stage),
+            moneyPop: 0,
+            solved: false,
+            moneyCollected: false,
+            missed: false,
+          });
+        }
       }
-      s.particles = s.particles.filter(pt => pt.life > 0);
 
-      // Sync React HUD ~10x/sec
+      for (const comp of s.computers) {
+        comp.z -= activeSpeed * dt * 0.85;
+        if (comp.solved) {
+          comp.moneyPop = Math.min(1.15, comp.moneyPop + dt * 2.2);
+        } else if (comp.z < 0.72 && comp.z > 0.0) {
+          // Money peeks up out of the monitor as it approaches (like the seal!)
+          const phase = Math.max(0, Math.min(1, (0.72 - comp.z) / 0.65));
+          comp.moneyPop = 0.25 + Math.sin(phase * Math.PI * 0.85) * 0.65;
+        }
+
+        // If an unsolved computer reaches the player without the right tool pressed
+        if (!comp.solved && !comp.missed && comp.z <= 0.03) {
+          comp.missed = true;
+          s.stumbleTimer = 0.55;
+          sfxRef.current.wrong();
+          const pr = project(comp.lane, 0.04, s.curve);
+          addPopup(pr.x, PLAYER_Y - 72, `USE [${comp.problem.answer}]!`, '#f87171');
+          spawnBurst(pr.x, PLAYER_Y - 26, '#f87171', 8);
+          setTipText(comp.problem.wrongHint);
+          setTipTone('warn');
+        }
+      }
+      s.computers = s.computers.filter(c => c.z > -0.15);
+
       s.hudSyncAccum += dt;
-      if (s.hudSyncAccum >= 0.1) {
+      if (s.hudSyncAccum >= 0.12) {
         s.hudSyncAccum = 0;
         syncHudNow();
       }
+    };
+
+    const drawDollarBill = (ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, tilt = 0) => {
+      const bw = Math.max(12, 50 * scale);
+      const bh = Math.max(7, 26 * scale);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = Math.max(1.2, 2 * scale);
+      ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      ctx.fillStyle = '#bbf7d0';
+      ctx.fillRect(-bw * 0.36, -bh * 0.3, bw * 0.72, bh * 0.6);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(-bw * 0.14, -bh / 2, bw * 0.28, bh);
+      if (scale > 0.24) {
+        ctx.fillStyle = '#14532d';
+        ctx.font = `bold ${Math.max(10, Math.round(17 * scale))}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 1);
+      }
+      ctx.restore();
     };
 
     const drawRetroComputer = (
@@ -618,34 +950,41 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       cx: number,
       baseY: number,
       scale: number,
-      withMoney: boolean,
-      moneyPop: number,
-      moneyCollected: boolean
+      comp: TrackComputer,
+      isNextTarget: boolean
     ) => {
-      const w = Math.max(10, 86 * scale);
-      const h = Math.max(8, 66 * scale);
+      const w = Math.max(14, 92 * scale);
+      const h = Math.max(11, 70 * scale);
       const x = cx - w / 2;
 
-      // Ground shadow under computer
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      // Ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
       ctx.beginPath();
       ctx.ellipse(cx, baseY + 2 * scale, w * 0.56, Math.max(2, 7 * scale), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Desktop keyboard/base chassis (classic beige 90s PC)
+      // Highlight glow ring for the next computer to solve
+      if (isNextTarget && !comp.solved && !comp.missed) {
+        ctx.strokeStyle = comp.problem.badgeColor;
+        ctx.lineWidth = Math.max(1.5, 3 * scale);
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY + 2 * scale, w * 0.68, Math.max(4, 11 * scale), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Desktop chassis
       const baseH = h * 0.28;
       ctx.fillStyle = '#d6d3c4';
       ctx.fillRect(x - w * 0.04, baseY - baseH, w * 1.08, baseH);
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = Math.max(1, 2 * scale);
       ctx.strokeRect(x - w * 0.04, baseY - baseH, w * 1.08, baseH);
-      // Floppy drive slot + power LED
       ctx.fillStyle = '#475569';
       ctx.fillRect(x + w * 0.55, baseY - baseH * 0.62, w * 0.34, Math.max(2, baseH * 0.24));
-      ctx.fillStyle = withMoney ? '#22c55e' : '#ef4444';
+      ctx.fillStyle = comp.solved ? '#22c55e' : comp.problem.badgeColor;
       ctx.fillRect(x + w * 0.1, baseY - baseH * 0.6, Math.max(2, w * 0.1), Math.max(2, baseH * 0.25));
 
-      // CRT Monitor casing
+      // CRT Monitor
       const monW = w * 0.88;
       const monH = h * 0.72;
       const monX = cx - monW / 2;
@@ -654,86 +993,46 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillRect(monX, monY, monW, monH);
       ctx.strokeRect(monX, monY, monW, monH);
 
-      // CRT Screen bezel & glowing retro screen
+      // CRT Screen
       const pad = monW * 0.11;
-      const scrX = monX + pad;
-      const scrY = monY + pad * 0.85;
-      const scrW = monW - pad * 2;
-      const scrH = monH - pad * 1.75;
-      ctx.fillStyle = withMoney ? '#052e16' : '#0f172a';
-      ctx.fillRect(scrX, scrY, scrW, scrH);
+      ctx.fillStyle = comp.solved ? '#052e16' : '#0f172a';
+      ctx.fillRect(monX + pad, monY + pad * 0.85, monW - pad * 2, monH - pad * 1.75);
 
-      // Screen scanlines / prompt
-      ctx.fillStyle = withMoney ? '#4ade80' : '#38bdf8';
-      if (scale > 0.28) {
-        ctx.fillRect(scrX + scrW * 0.12, scrY + scrH * 0.28, scrW * 0.52, Math.max(1.5, 3 * scale));
-        ctx.fillRect(scrX + scrW * 0.12, scrY + scrH * 0.56, scrW * 0.36, Math.max(1.5, 3 * scale));
+      // Popping $ bill jumping out of the monitor!
+      if (comp.moneyPop > 0.05 && (!comp.moneyCollected || comp.solved)) {
+        const lift = comp.moneyPop * (comp.solved ? 84 : 46) * scale;
+        drawDollarBill(
+          ctx,
+          cx,
+          monY - lift * 0.75 - 8 * scale,
+          scale * (comp.solved ? 1.05 : 0.88),
+          Math.sin(comp.moneyPop * Math.PI * 2) * 0.16
+        );
       }
 
-      // JUMPING MONEY popping up out of the computer (instead of the seal!)
-      if (withMoney && !moneyCollected && moneyPop > 0.04) {
-        const popLift = moneyPop * 62 * scale;
-        const bw = Math.max(10, 52 * scale);
-        const bh = Math.max(6, 28 * scale);
-        const by = monY - popLift - bh * 0.45;
+      // Crisp readable Workload Label Pill floating cleanly above the PC!
+      if (scale > 0.25 && !comp.solved) {
+        const fontSize = Math.max(10, Math.min(13, Math.round(13.5 * Math.min(1, scale * 1.35))));
+        ctx.font = `bold ${fontSize}px monospace`;
+        const text = comp.problem.label;
+        const tw = ctx.measureText(text).width;
+        const pillW = tw + 18;
+        const pillH = fontSize + 10;
+        const pillY = monY - Math.max(38, 66 * scale) - pillH;
 
-        // Motion sparkle lines underneath jumping bill
-        ctx.strokeStyle = '#86efac';
-        ctx.lineWidth = Math.max(1, 2 * scale);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.beginPath();
-        ctx.moveTo(cx - bw * 0.25, by + bh + 2 * scale);
-        ctx.lineTo(cx - bw * 0.25, Math.min(monY, by + bh + 12 * scale));
-        ctx.moveTo(cx + bw * 0.25, by + bh + 2 * scale);
-        ctx.lineTo(cx + bw * 0.25, Math.min(monY, by + bh + 12 * scale));
+        ctx.roundRect(cx - pillW / 2, pillY, pillW, pillH, 6);
+        ctx.fill();
+        ctx.strokeStyle = comp.problem.badgeColor;
+        ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Crisp emerald dollar bill with gold band & "$"
-        ctx.save();
-        ctx.translate(cx, by + bh / 2);
-        ctx.rotate(Math.sin(moneyPop * Math.PI * 2) * 0.16);
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
-        ctx.strokeStyle = '#14532d';
-        ctx.lineWidth = Math.max(1.2, 2.2 * scale);
-        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
-        // Inner border & gold money band
-        ctx.fillStyle = '#bbf7d0';
-        ctx.fillRect(-bw * 0.36, -bh * 0.32, bw * 0.72, bh * 0.64);
-        ctx.fillStyle = '#eab308';
-        ctx.fillRect(-bw * 0.14, -bh / 2, bw * 0.28, bh);
-        if (scale > 0.24) {
-          ctx.fillStyle = '#14532d';
-          ctx.font = `bold ${Math.max(9, Math.round(18 * scale))}px monospace`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('$', 0, 1);
-        }
-        ctx.restore();
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, cx, pillY + pillH / 2 + 0.5);
       }
-    };
-
-    const drawFlag = (ctx: CanvasRenderingContext2D, cx: number, baseY: number, scale: number) => {
-      const poleH = Math.max(12, 62 * scale);
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = Math.max(1.5, 3 * scale);
-      ctx.beginPath();
-      ctx.moveTo(cx, baseY);
-      ctx.lineTo(cx, baseY - poleH);
-      ctx.stroke();
-
-      // Waving cyan GCS Snapshot pennant
-      const fw = Math.max(10, 34 * scale);
-      const fh = Math.max(6, 18 * scale);
-      ctx.fillStyle = '#0ea5e9';
-      ctx.beginPath();
-      ctx.moveTo(cx, baseY - poleH);
-      ctx.lineTo(cx + fw, baseY - poleH + fh * 0.45);
-      ctx.lineTo(cx, baseY - poleH + fh);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#0369a1';
-      ctx.lineWidth = Math.max(1, 1.5 * scale);
-      ctx.stroke();
     };
 
     const drawAgentHero = (
@@ -742,14 +1041,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       groundY: number,
       jumpZ: number,
       stride: number,
-      lean: number,
-      stumbling: boolean,
-      turbo: boolean
+      stumbling: boolean
     ) => {
-      const liftPx = jumpZ * 95;
-      const y = groundY - liftPx;
-
-      // Ground shadow shrinks as agent jumps higher
+      const y = groundY - jumpZ * 92;
       const shScale = Math.max(0.45, 1 - jumpZ * 0.45);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
       ctx.beginPath();
@@ -758,35 +1052,26 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
       ctx.save();
       ctx.translate(cx, y);
-      ctx.rotate(lean * 0.14 + (stumbling ? Math.sin(stride * 3) * 0.25 : 0));
+      if (stumbling) ctx.rotate(Math.sin(stride * 3.5) * 0.22);
 
-      // Turbo aura
-      if (turbo) {
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-        ctx.beginPath();
-        ctx.arc(0, -24, 30, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Pumping pixel feet (classic Penta-style alternating stride!)
-      const leftStep = jumpZ > 0.05 ? -5 : Math.sin(stride) * 7;
-      const rightStep = jumpZ > 0.05 ? -5 : -Math.sin(stride) * 7;
+      // Feet
+      const leftStep = jumpZ > 0.05 ? -5 : Math.sin(stride) * 6;
+      const rightStep = jumpZ > 0.05 ? -5 : -Math.sin(stride) * 6;
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-13, -6 + leftStep * 0.45, 10, 9);
       ctx.fillRect(3, -6 + rightStep * 0.45, 10, 9);
-      // Bright cyan sneakers
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-14, 0 + leftStep * 0.45, 11, 4);
       ctx.fillRect(3, 0 + rightStep * 0.45, 11, 4);
 
-      // Agent hoodie torso (behind-the-back view with subtle backpack/jetpack!)
+      // Torso
       ctx.fillStyle = '#0284c7';
       ctx.fillRect(-16, -34, 32, 28);
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(-16, -34, 32, 28);
 
-      // Cute mini gVisor shield backpack on the agent's back
+      // AI badge backpack
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(-10, -29, 20, 17);
       ctx.strokeStyle = '#0369a1';
@@ -798,7 +1083,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.textBaseline = 'middle';
       ctx.fillText('AI', 0, -20);
 
-      // Arms swinging / raised when jumping
+      // Arms
       const armY = jumpZ > 0.08 ? -38 : -28;
       ctx.fillStyle = '#0284c7';
       ctx.fillRect(-23, armY, 7, 14);
@@ -808,7 +1093,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.strokeRect(-23, armY, 7, 14);
       ctx.strokeRect(16, armY, 7, 14);
 
-      // Agent round helmet / head + antenna (matching our papercraft/bot aesthetic!)
+      // Head
       ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
       ctx.roundRect(-14, -56, 28, 22, 8);
@@ -817,34 +1102,175 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Headphones / ear cups
+      // Headphones + antenna
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-17, -51, 4, 12);
       ctx.fillRect(13, -51, 4, 12);
-
-      // Glowing antenna on top of helmet
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(0, -56);
       ctx.lineTo(0, -64);
       ctx.stroke();
-      ctx.fillStyle = turbo ? '#38bdf8' : '#facc15';
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.arc(0, -66, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Dizzy stars when stumbling
-      if (stumbling) {
-        ctx.fillStyle = '#fde047';
-        for (let i = 0; i < 3; i++) {
-          const a = stride * 1.4 + (i * Math.PI * 2) / 3;
-          ctx.fillRect(Math.cos(a) * 18 - 2, -66 + Math.sin(a) * 5, 5, 5);
-        }
+      ctx.restore();
+    };
+
+    const drawBossArena = (ctx: CanvasRenderingContext2D) => {
+      const s = simRef.current;
+
+      // Retro cyber-arena night sky
+      const bg = ctx.createLinearGradient(0, 34, 0, CANVAS_H);
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(0.55, '#1e1b4b');
+      bg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 34, CANVAS_W, CANVAS_H - 34);
+
+      // Perspective cyber grid floor
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 8; i++) {
+        const y = 245 + i * 20;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(CANVAS_W, y);
+        ctx.stroke();
+      }
+      for (let i = -5; i <= 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(CANVAS_W / 2 + i * 36, 245);
+        ctx.lineTo(CANVAS_W / 2 + i * 115, CANVAS_H);
+        ctx.stroke();
       }
 
+      // Boss HP bar
+      const hpBarW = 240;
+      const hpX = (CANVAS_W - hpBarW) / 2;
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(hpX, 46, hpBarW, 14);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(hpX + 2, 48, (hpBarW - 4) * (s.bossHp / s.bossMaxHp), 10);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hpX, 46, hpBarW, 14);
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`CHAOS BOSS HP: ${s.bossHp} / ${s.bossMaxHp}`, CANVAS_W / 2, 53);
+
+      // Boss Problem Speech Banner raised above Boss!
+      const prob = s.bossProblem;
+      const boxW = 360;
+      const boxH = 44;
+      const boxX = Math.max(16, Math.min(CANVAS_W - boxW - 16, s.bossX - boxW / 2));
+      const boxY = 68;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, 9);
+      ctx.fill();
+      ctx.strokeStyle = prob.color;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = prob.color;
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(`PROBLEM: ${prob.title}`, boxX + boxW / 2, boxY + 16);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '11px monospace';
+      ctx.fillText(prob.desc, boxX + boxW / 2, boxY + 33);
+
+      // Giant Retro Chaos Server Boss Sprite
+      const bx = s.bossX;
+      const by = 166 + Math.sin(s.stridePhase * 0.8) * 5;
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Shield flash if wrong tool bounced
+      if (s.bossShieldFlash > 0) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 62, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Main server-monster body
+      ctx.fillStyle = s.bossFlash > 0 ? '#ffffff' : '#334155';
+      ctx.fillRect(-52, -38, 104, 72);
+      ctx.strokeStyle = prob.color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-52, -38, 104, 72);
+
+      // Angry glowing CRT visor eyes
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-40, -24, 80, 26);
+      ctx.fillStyle = s.bossFlash > 0 ? '#fde047' : prob.color;
+      // Left & right slanted pixel eyes
+      ctx.fillRect(-28, -16, 18, 10);
+      ctx.fillRect(10, -16, 18, 10);
+
+      // Server rack grill mouth
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-36, 10, 72, 16);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#f59e0b';
+        ctx.fillRect(-30 + i * 11, 14, 7, 8);
+      }
+
+      // Boss mechanical arms holding lightning/problem orbs
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-68, -12, 16, 32);
+      ctx.fillRect(52, -12, 16, 32);
       ctx.restore();
+
+      // Aiming dotted line from player pointing straight at the boss weak point!
+      const px = CANVAS_W / 2 + s.playerX * 190;
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, PLAYER_Y - 52);
+      ctx.lineTo(s.bossX, by + 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Target crosshair reticle on Boss
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(s.bossX, by + 4, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Thrown Tool Rocks flying toward Boss!
+      for (const proj of s.projectiles) {
+        ctx.save();
+        ctx.translate(proj.x, proj.y);
+        ctx.rotate(proj.t * Math.PI * 4);
+        // Faceted glowing rock/orb
+        ctx.fillStyle = proj.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = 'bold 10px monospace';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(proj.label, proj.x, proj.y - 18);
+      }
+
+      // Hero Agent at bottom of arena
+      drawAgentHero(ctx, px, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0);
     };
 
     const render = () => {
@@ -854,175 +1280,119 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       if (!ctx) return;
 
       const s = simRef.current;
+      const cfg = STAGE_CONFIG[s.stage - 1];
 
-      // 1. Retro Sky Gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-      skyGrad.addColorStop(0, '#1d4ed8');
-      skyGrad.addColorStop(0.55, '#38bdf8');
-      skyGrad.addColorStop(1, '#bae6fd');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
+      if (s.stage === 4) {
+        drawBossArena(ctx);
+      } else {
+        // ── STAGES 1–3: ANTARCTIC ADVENTURE ROAD ──
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
+        skyGrad.addColorStop(0, '#1d4ed8');
+        skyGrad.addColorStop(0.55, '#38bdf8');
+        skyGrad.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
 
-      // Pixel clouds (parallax with road curve)
-      const cloudShift = -s.curve * 45;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-      const drawCloud = (cx: number, cy: number, sc: number) => {
-        ctx.fillRect(cx - 22 * sc, cy, 44 * sc, 10 * sc);
-        ctx.fillRect(cx - 12 * sc, cy - 8 * sc, 26 * sc, 10 * sc);
-      };
-      drawCloud(110 + cloudShift, 52, 1.1);
-      drawCloud(320 + cloudShift * 0.8, 36, 0.85);
-      drawCloud(525 + cloudShift * 1.1, 58, 1.2);
+        // Clouds + snow mountains
+        const cloudShift = -s.curve * 40;
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        const drawCloud = (cx: number, cy: number, sc: number) => {
+          ctx.fillRect(cx - 22 * sc, cy, 44 * sc, 10 * sc);
+          ctx.fillRect(cx - 12 * sc, cy - 8 * sc, 26 * sc, 10 * sc);
+        };
+        drawCloud(115 + cloudShift, 52, 1.1);
+        drawCloud(340 + cloudShift * 0.8, 38, 0.9);
+        drawCloud(555 + cloudShift * 1.1, 56, 1.15);
 
-      // Distant snow/cloud mountains on horizon
-      const mShift = -s.curve * 70;
-      ctx.fillStyle = '#e0f2fe';
-      ctx.beginPath();
-      ctx.moveTo(0, HORIZON_Y);
-      const peaks = [
-        [40, 38],
-        [150, 22],
-        [260, 44],
-        [410, 28],
-        [540, 40],
-        [660, 24],
-      ];
-      for (const [px, ph] of peaks) {
-        ctx.lineTo(px + mShift - 65, HORIZON_Y);
-        ctx.lineTo(px + mShift, HORIZON_Y - ph);
-        ctx.lineTo(px + mShift + 65, HORIZON_Y);
-      }
-      ctx.lineTo(CANVAS_W, HORIZON_Y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Distant GKE Cluster Base growing at the horizon as you approach finish!
-      const prog = Math.min(1, s.distTraveled / s.stageLength);
-      const baseScale = 0.25 + prog * 1.15;
-      const goalProj = project(0, 1.0, s.curve);
-      const gx = goalProj.centerX;
-      const bw = 44 * baseScale;
-      const bh = 22 * baseScale;
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(gx - bw / 2, HORIZON_Y - bh, bw, bh);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(gx - bw * 0.36, HORIZON_Y - bh * 0.72, bw * 0.72, bh * 0.34);
-      // Little goal flag on the GKE base
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(gx, HORIZON_Y - bh);
-      ctx.lineTo(gx, HORIZON_Y - bh - 16 * baseScale);
-      ctx.stroke();
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(gx, HORIZON_Y - bh - 16 * baseScale, 12 * baseScale, 7 * baseScale);
-
-      // 2. Ground Backdrop below horizon
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
-
-      // 3. Perspective Scrolling Track Bands (Antarctic Adventure signature!)
-      const bands = 22;
-      for (let i = 0; i < bands; i++) {
-        const zFar = 1 - (i + s.roadScroll) / bands;
-        const zNear = 1 - (i + 1 + s.roadScroll) / bands;
-        if (zNear > 1 || zFar < -0.05) continue;
-        const pFar = project(0, Math.min(1, zFar), s.curve);
-        const pNear = project(0, Math.max(-0.05, zNear), s.curve);
-
-        const alt = (i + Math.floor(s.distTraveled / 18)) % 2 === 0;
-
-        // Side snow/ice plains stripes
-        ctx.fillStyle = alt ? '#e2e8f0' : '#f1f5f9';
-        ctx.fillRect(0, pFar.y, CANVAS_W, Math.max(1, pNear.y - pFar.y + 1));
-
-        // Road surface quad
-        ctx.fillStyle = alt ? '#f8fafc' : '#e0f2fe';
+        const mShift = -s.curve * 65;
+        ctx.fillStyle = '#e0f2fe';
         ctx.beginPath();
-        ctx.moveTo(pFar.centerX - pFar.roadHalfW, pFar.y);
-        ctx.lineTo(pFar.centerX + pFar.roadHalfW, pFar.y);
-        ctx.lineTo(pNear.centerX + pNear.roadHalfW, pNear.y + 1);
-        ctx.lineTo(pNear.centerX - pNear.roadHalfW, pNear.y + 1);
+        ctx.moveTo(0, HORIZON_Y);
+        for (const [px, ph] of [
+          [50, 36],
+          [170, 22],
+          [295, 42],
+          [440, 26],
+          [580, 38],
+          [700, 24],
+        ]) {
+          ctx.lineTo(px + mShift - 65, HORIZON_Y);
+          ctx.lineTo(px + mShift, HORIZON_Y - ph);
+          ctx.lineTo(px + mShift + 65, HORIZON_Y);
+        }
+        ctx.lineTo(CANVAS_W, HORIZON_Y);
         ctx.closePath();
         ctx.fill();
 
-        // Crisp retro curb rails
-        const curbFar = Math.max(2, pFar.roadHalfW * 0.055);
-        const curbNear = Math.max(3, pNear.roadHalfW * 0.055);
-        ctx.fillStyle = alt ? '#0284c7' : '#38bdf8';
-        // Left curb
-        ctx.beginPath();
-        ctx.moveTo(pFar.centerX - pFar.roadHalfW - curbFar, pFar.y);
-        ctx.lineTo(pFar.centerX - pFar.roadHalfW, pFar.y);
-        ctx.lineTo(pNear.centerX - pNear.roadHalfW, pNear.y + 1);
-        ctx.lineTo(pNear.centerX - pNear.roadHalfW - curbNear, pNear.y + 1);
-        ctx.closePath();
-        ctx.fill();
-        // Right curb
-        ctx.beginPath();
-        ctx.moveTo(pFar.centerX + pFar.roadHalfW, pFar.y);
-        ctx.lineTo(pFar.centerX + pFar.roadHalfW + curbFar, pFar.y);
-        ctx.lineTo(pNear.centerX + pNear.roadHalfW + curbNear, pNear.y + 1);
-        ctx.lineTo(pNear.centerX + pNear.roadHalfW, pNear.y + 1);
-        ctx.closePath();
-        ctx.fill();
+        // Ground & perspective road stripes
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-        // Center dashed lane guide
-        if (alt) {
-          ctx.fillStyle = 'rgba(2, 132, 199, 0.22)';
+        const bands = 22;
+        for (let i = 0; i < bands; i++) {
+          const zFar = 1 - (i + s.roadScroll) / bands;
+          const zNear = 1 - (i + 1 + s.roadScroll) / bands;
+          if (zNear > 1 || zFar < -0.05) continue;
+          const pFar = project(0, Math.min(1, zFar), s.curve);
+          const pNear = project(0, Math.max(-0.05, zNear), s.curve);
+          const alt = i % 2 === 0;
+
+          ctx.fillStyle = alt ? '#e2e8f0' : '#f1f5f9';
+          ctx.fillRect(0, pFar.y, CANVAS_W, Math.max(1, pNear.y - pFar.y + 1));
+
+          ctx.fillStyle = alt ? '#f8fafc' : '#e0f2fe';
           ctx.beginPath();
-          ctx.moveTo(pFar.centerX - 2 * pFar.scale, pFar.y);
-          ctx.lineTo(pFar.centerX + 2 * pFar.scale, pFar.y);
-          ctx.lineTo(pNear.centerX + 3 * pNear.scale, pNear.y + 1);
-          ctx.lineTo(pNear.centerX - 3 * pNear.scale, pNear.y + 1);
+          ctx.moveTo(pFar.centerX - pFar.roadHalfW, pFar.y);
+          ctx.lineTo(pFar.centerX + pFar.roadHalfW, pFar.y);
+          ctx.lineTo(pNear.centerX + pNear.roadHalfW, pNear.y + 1);
+          ctx.lineTo(pNear.centerX - pNear.roadHalfW, pNear.y + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          const curbFar = Math.max(2, pFar.roadHalfW * 0.05);
+          const curbNear = Math.max(3, pNear.roadHalfW * 0.05);
+          ctx.fillStyle = alt ? '#0284c7' : '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(pFar.centerX - pFar.roadHalfW - curbFar, pFar.y);
+          ctx.lineTo(pFar.centerX - pFar.roadHalfW, pFar.y);
+          ctx.lineTo(pNear.centerX - pNear.roadHalfW, pNear.y + 1);
+          ctx.lineTo(pNear.centerX - pNear.roadHalfW - curbNear, pNear.y + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(pFar.centerX + pFar.roadHalfW, pFar.y);
+          ctx.lineTo(pFar.centerX + pFar.roadHalfW + curbFar, pFar.y);
+          ctx.lineTo(pNear.centerX + pNear.roadHalfW + curbNear, pNear.y + 1);
+          ctx.lineTo(pNear.centerX + pNear.roadHalfW, pNear.y + 1);
           ctx.closePath();
           ctx.fill();
         }
-      }
 
-      // 4. Draw Track Objects back-to-front (farther z first)
-      const sorted = [...s.objects].sort((a, b) => b.z - a.z);
-      for (const obj of sorted) {
-        if (obj.z < -0.08 || obj.z > 0.98) continue;
-        const pr = project(obj.lane, obj.z, s.curve);
-        if (obj.kind === 'flag') {
-          if (!obj.cleared) drawFlag(ctx, pr.x, pr.y, pr.scale);
-        } else {
-          drawRetroComputer(
-            ctx,
-            pr.x,
-            pr.y,
-            pr.scale,
-            obj.kind === 'pc-money',
-            obj.moneyPop,
-            obj.moneyCollected
-          );
+        // Draw computers back-to-front
+        const nextUnsolved = s.computers
+          .filter(c => !c.solved && !c.missed && c.z > 0.0)
+          .sort((a, b) => a.z - b.z)[0];
+        const sorted = [...s.computers].sort((a, b) => b.z - a.z);
+        for (const comp of sorted) {
+          if (comp.z < -0.06 || comp.z > 0.98) continue;
+          const pr = project(comp.lane, comp.z, s.curve);
+          drawRetroComputer(ctx, pr.x, pr.y, pr.scale, comp, nextUnsolved?.id === comp.id);
         }
+
+        const heroProj = project(s.playerX, 0.02, s.curve);
+        drawAgentHero(ctx, heroProj.x, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0);
       }
 
-      // 5. Draw Our Agent Hero
-      const heroProj = project(s.playerX, 0.02, s.curve);
-      drawAgentHero(
-        ctx,
-        heroProj.x,
-        PLAYER_Y,
-        s.jumpZ,
-        s.stridePhase,
-        s.playerVx,
-        s.stumbleTimer > 0,
-        s.turboTimer > 0
-      );
-
-      // 6. Particles & Floating Score Popups
+      // Particles & Floating Popups
       for (const pt of s.particles) {
         ctx.globalAlpha = Math.max(0, pt.life);
         ctx.fillStyle = pt.color;
         ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
       }
       ctx.globalAlpha = 1;
-
       for (const pop of s.popups) {
-        ctx.globalAlpha = Math.max(0, pop.life);
+        ctx.globalAlpha = Math.max(0, Math.min(1, pop.life));
         ctx.font = 'bold 14px monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
@@ -1032,8 +1402,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       }
       ctx.globalAlpha = 1;
 
-      // 7. Classic Famicom Top HUD Bar painted right onto Canvas
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      // Top Retro HUD Bar
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.fillRect(0, 0, CANVAS_W, 34);
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(0, 33, CANVAS_W, 2);
@@ -1041,76 +1411,112 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.font = 'bold 12px monospace';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('STAGE', 12, 17);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText(
-        `${s.stage} ${STAGE_NAMES[(s.stage - 1) % STAGE_NAMES.length]}`,
-        56,
-        17
-      );
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(cfg.short.toUpperCase(), 12, 17);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('REST', 216, 17);
+      ctx.fillText(s.stage === 4 ? 'HITS' : 'SOLVED', 148, 17);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillText(`${Math.max(0, Math.ceil(s.stageLength - s.distTraveled))}m`, 254, 17);
+      ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 204, 17);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('TIME', 322, 17);
-      ctx.fillStyle = s.timeLeft <= 10 ? '#f87171' : '#fde047';
-      ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 360, 17);
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('SAVED', 416, 17);
+      ctx.fillText('SAVED', 274, 17);
       ctx.fillStyle = '#4ade80';
-      ctx.fillText(`$${s.savedDollars}`, 462, 17);
+      ctx.fillText(`$${s.savedDollars}`, 320, 17);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(`SCORE ${Math.floor(s.score)}`, CANVAS_W - 12, 17);
+      ctx.fillText(`SCORE ${Math.floor(s.score)}   BEST ${Math.floor(s.highScore)}`, CANVAS_W - 12, 17);
 
-      // 8. State Overlays (Ready / Paused / Game Over)
+      // Modal State Overlays on Canvas
       const curStatus = statusRef.current;
-      if (curStatus === 'ready' || curStatus === 'paused' || curStatus === 'gameover') {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+      if (
+        curStatus === 'ready' ||
+        curStatus === 'stage-intro' ||
+        curStatus === 'paused' ||
+        curStatus === 'stage-clear' ||
+        curStatus === 'victory'
+      ) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
         ctx.fillRect(0, 35, CANVAS_W, CANVAS_H - 35);
-
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+
         if (curStatus === 'ready') {
           ctx.fillStyle = '#fde047';
-          ctx.font = 'bold 28px monospace';
-          ctx.fillText('AGENT SUBSTRATE ADVENTURE', CANVAS_W / 2, 152);
+          ctx.font = 'bold 26px monospace';
+          ctx.fillText('AGENT SUBSTRATE ADVENTURE', CANVAS_W / 2, 126);
           ctx.fillStyle = '#e2e8f0';
-          ctx.font = '14px monospace';
-          ctx.fillText('Jump over retro PCs & snatch the $ bills popping out!', CANVAS_W / 2, 192);
-          ctx.fillStyle = '#86efac';
-          ctx.font = 'bold 14px monospace';
-          ctx.fillText('← / → Steer   ·   SPACE / ↑ Jump   ·   P Pause   ·   R Rerun', CANVAS_W / 2, 224);
+          ctx.font = '13px monospace';
+          ctx.fillText('Solve each incoming workload with the right cloud tool —', CANVAS_W / 2, 164);
+          ctx.fillText('jump over PCs, snatch popping $, then defeat the Chaos Boss!', CANVAS_W / 2, 186);
+
           ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 16px monospace';
-          ctx.fillText('Press SPACE or click Play to start', CANVAS_W / 2, 266);
+          ctx.font = 'bold 13px monospace';
+          ctx.fillText('Stage 1: [K] K8s   ·   Stage 2: [K] K8s + [L] Knative', CANVAS_W / 2, 224);
+          ctx.fillStyle = '#34d399';
+          ctx.fillText('Stage 3: + [J] Substrate   ·   Stage 4: Boss [1-4] Tools!', CANVAS_W / 2, 248);
+
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText('Press SPACE or click Play to start', CANVAS_W / 2, 294);
+        } else if (curStatus === 'stage-intro') {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 23px monospace';
+          ctx.fillText(cfg.title, CANVAS_W / 2, 140);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '13px monospace';
+          ctx.fillText(cfg.brief, CANVAS_W / 2, 186);
+
+          if (s.stage === 4) {
+            ctx.fillStyle = '#c084fc';
+            ctx.font = 'bold 13px monospace';
+            ctx.fillText('[1] gVisor  ·  [2] atenet-egress  ·  [3] WorkerPool  ·  [4] GCS Snapshot', CANVAS_W / 2, 224);
+          } else {
+            ctx.fillStyle = '#86efac';
+            ctx.font = 'bold 13px monospace';
+            ctx.fillText(`Goal: Solve ${cfg.goalCount} workloads at a calm pace to unlock the next level`, CANVAS_W / 2, 224);
+          }
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText('Press SPACE (or any tool key) to begin!', CANVAS_W / 2, 276);
         } else if (curStatus === 'paused') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 30px monospace';
           ctx.fillText('PAUSED', CANVAS_W / 2, 185);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '14px monospace';
-          ctx.fillText('Press P or click Resume to continue  ·  R to Rerun', CANVAS_W / 2, 226);
-        } else {
-          ctx.fillStyle = '#f87171';
-          ctx.font = 'bold 30px monospace';
-          ctx.fillText('TIME UP!', CANVAS_W / 2, 165);
+          ctx.fillText('Press P or click Resume to continue  ·  R to Rerun', CANVAS_W / 2, 228);
+        } else if (curStatus === 'stage-clear') {
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 28px monospace';
+          ctx.fillText(`STAGE ${s.stage} COMPLETE!`, CANVAS_W / 2, 152);
           ctx.fillStyle = '#f8fafc';
-          ctx.font = 'bold 16px monospace';
-          ctx.fillText(
-            `SCORE: ${Math.floor(s.score)}   ·   SAVED: $${s.savedDollars}   ·   BEST: ${Math.floor(s.highScore)}`,
-            CANVAS_W / 2,
-            206
-          );
+          ctx.font = 'bold 13px monospace';
+          ctx.fillText('KEY TAKEAWAY UNLOCKED:', CANVAS_W / 2, 196);
+          ctx.fillStyle = '#fde047';
+          ctx.font = '13px monospace';
+          ctx.fillText(cfg.takeaway, CANVAS_W / 2, 224);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '12px monospace';
+          ctx.fillText('Advancing to next stage...', CANVAS_W / 2, 268);
+        } else if (curStatus === 'victory') {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 28px monospace';
+          ctx.fillText('PRODUCTION BOSS DEFEATED!', CANVAS_W / 2, 118);
+          ctx.fillStyle = '#4ade80';
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText(`FINAL SCORE: ${Math.floor(s.score)}   ·   CLOUD SAVED: $${s.savedDollars}`, CANVAS_W / 2, 154);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '12px monospace';
+          ctx.fillText('✓ K8s Pods -> LLMs & steady apps   ·   Knative -> Idempotent bursts', CANVAS_W / 2, 194);
+          ctx.fillText('✓ Agent Substrate -> 95%-idle stateful AI agents ($0 idle, <500ms thaw)', CANVAS_W / 2, 218);
+          ctx.fillText('✓ gVisor (Security) · atenet-egress (Secrets) · WorkerPool (Scale)', CANVAS_W / 2, 242);
+
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText('Press SPACE or click Rerun to play again', CANVAS_W / 2, 250);
+          ctx.fillText('Press SPACE or click Rerun to play again!', CANVAS_W / 2, 290);
         }
       }
     };
@@ -1125,19 +1531,20 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, syncHudNow, syncStatus]);
+  }, [open, addPopup, nextBossProblem, spawnBurst, startStage, syncHudNow, syncStatus]);
 
   if (!open) return null;
 
   const gkeRunning = labState?.jobs?.gke?.status === 'running';
   const gkeReady = Boolean(labState?.gke_ready);
+  const currentStageCfg = STAGE_CONFIG[stageNum - 1];
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-sm animate-rise"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-rise"
       role="dialog"
       aria-modal="true"
-      aria-label="Agent Substrate Adventure Mini-Game"
+      aria-label="Agent Substrate Adventure Educational Game"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -1148,24 +1555,44 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       >
         {/* Top Overlay Header */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b"
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b"
           style={{ borderColor: 'var(--hairline)', background: 'var(--overlay)' }}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Gamepad2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             <span className="font-display font-bold text-sm tracking-tight">
               Agent Substrate Adventure
             </span>
-            <span className="hidden sm:inline font-mono text-[11px] text-fg-muted">
-              1990s Retro Break · Best {hud.highScore}
-            </span>
+
+            {/* Stage Selector Pills */}
+            <div className="hidden md:flex items-center gap-1 ml-2">
+              {STAGE_CONFIG.map(cfg => {
+                const active = stageNum === cfg.stage;
+                return (
+                  <button
+                    key={cfg.stage}
+                    type="button"
+                    onClick={() => startStage(cfg.stage, false, true)}
+                    className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer"
+                    style={{
+                      borderColor: active ? 'var(--accent)' : 'var(--hairline)',
+                      background: active
+                        ? 'color-mix(in srgb, var(--accent) 16%, var(--card))'
+                        : 'var(--card)',
+                      color: active ? 'var(--accent)' : 'var(--fg-muted)',
+                    }}
+                  >
+                    {cfg.short}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Live GKE provisioning indicator right inside the game overlay! */}
+          <div className="flex items-center gap-1.5">
             {gkeRunning ? (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
                 style={{
                   borderColor: 'color-mix(in srgb, var(--accent) 40%, transparent)',
                   color: 'var(--accent)',
@@ -1177,7 +1604,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               </span>
             ) : gkeReady ? (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
                 style={{
                   borderColor: 'color-mix(in srgb, var(--green) 45%, transparent)',
                   color: 'var(--green)',
@@ -1185,14 +1612,14 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
                 }}
               >
                 <CheckCircle2 className="w-3 h-3" />
-                GKE cluster ready!
+                GKE ready!
               </span>
             ) : null}
 
             <button
               type="button"
               onClick={togglePause}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-card transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-card transition-colors cursor-pointer"
               style={{ borderColor: 'var(--hairline)' }}
               title="Pause / Resume (P)"
             >
@@ -1211,8 +1638,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
             <button
               type="button"
-              onClick={() => resetGame(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-card transition-colors cursor-pointer"
+              onClick={() => resetGame(false)}
+              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-card transition-colors cursor-pointer"
               style={{ borderColor: 'var(--hairline)' }}
               title="Rerun from Stage 1 (R)"
             >
@@ -1225,8 +1652,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               onClick={toggleMute}
               className="p-1.5 rounded-lg border text-fg-muted hover:text-fg hover:bg-card transition-colors cursor-pointer"
               style={{ borderColor: 'var(--hairline)' }}
-              title={muted ? 'Unmute chiptune SFX' : 'Mute chiptune SFX'}
-              aria-label={muted ? 'Unmute' : 'Mute'}
+              title={muted ? 'Unmute SFX' : 'Mute SFX'}
             >
               {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
@@ -1251,86 +1677,95 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             width={CANVAS_W}
             height={CANVAS_H}
             onClick={() => {
-              if (statusRef.current === 'ready') {
-                syncStatus('playing');
-              } else if (statusRef.current === 'gameover') {
-                resetGame(true);
-              } else if (statusRef.current === 'playing') {
-                keysRef.current.jumpQueued = true;
-              }
+              if (statusRef.current === 'ready') startStage(1, true, true);
+              else if (statusRef.current === 'stage-intro') syncStatus('playing');
+              else if (statusRef.current === 'victory') resetGame(false);
             }}
-            className="w-full h-auto max-h-[65vh] block cursor-pointer select-none"
+            className="w-full h-auto max-h-[60vh] block cursor-pointer select-none"
             style={{ imageRendering: 'pixelated' }}
           />
         </div>
 
-        {/* Bottom Controls Bar (Keyboard hints + clickable touch/trackpad pad) */}
+        {/* Live Educational Takeaway Strip */}
         <div
-          className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t text-xs text-fg-muted"
+          className="px-4 py-2 border-t text-xs font-medium flex items-center gap-2"
+          style={{
+            borderColor: 'var(--hairline)',
+            background:
+              tipTone === 'good'
+                ? 'color-mix(in srgb, var(--green) 10%, var(--card))'
+                : tipTone === 'warn'
+                  ? 'color-mix(in srgb, #ef4444 10%, var(--card))'
+                  : 'var(--card)',
+            color:
+              tipTone === 'good'
+                ? 'var(--green)'
+                : tipTone === 'warn'
+                  ? '#ef4444'
+                  : 'var(--fg-muted)',
+          }}
+        >
+          <Shield className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{tipText}</span>
+        </div>
+
+        {/* Dynamic Tool Action Bar (adapts per stage: [K] -> [K][L] -> [K][L][J] -> Boss [1][2][3][4]!) */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t select-none"
           style={{ borderColor: 'var(--hairline)', background: 'var(--overlay)' }}
         >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px]">
-            <span>
-              <strong className="text-fg">← / →</strong> Steer
-            </span>
-            <span>
-              <strong className="text-fg">Space / ↑</strong> Jump over PCs &amp; grab $
-            </span>
-            <span>
-              <strong className="text-fg">P</strong> Pause
-            </span>
-            <span>
-              <strong className="text-fg">R</strong> Rerun
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 select-none">
-            <button
-              type="button"
-              onPointerDown={() => {
-                if (statusRef.current === 'ready') syncStatus('playing');
-                keysRef.current.left = true;
-              }}
-              onPointerUp={() => {
-                keysRef.current.left = false;
-              }}
-              onPointerLeave={() => {
-                keysRef.current.left = false;
-              }}
-              className="rounded-lg border px-3 py-1.5 font-mono text-xs font-bold text-fg bg-card hover:bg-hairline active:scale-95 cursor-pointer"
-              style={{ borderColor: 'var(--hairline-strong)' }}
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => {
-                if (statusRef.current === 'ready') syncStatus('playing');
-                else if (statusRef.current === 'gameover') resetGame(true);
-                keysRef.current.jumpQueued = true;
-              }}
-              className="rounded-lg px-3.5 py-1.5 font-mono text-xs font-bold bg-vibe-cyan text-slate-950 hover:opacity-90 active:scale-95 cursor-pointer"
-            >
-              JUMP
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => {
-                if (statusRef.current === 'ready') syncStatus('playing');
-                keysRef.current.right = true;
-              }}
-              onPointerUp={() => {
-                keysRef.current.right = false;
-              }}
-              onPointerLeave={() => {
-                keysRef.current.right = false;
-              }}
-              className="rounded-lg border px-3 py-1.5 font-mono text-xs font-bold text-fg bg-card hover:bg-hairline active:scale-95 cursor-pointer"
-              style={{ borderColor: 'var(--hairline-strong)' }}
-            >
-              ▶
-            </button>
-          </div>
+          {stageNum < 4 ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {currentStageCfg.tools.map(tk => {
+                  const meta = ROAD_TOOL_META[tk];
+                  return (
+                    <button
+                      key={tk}
+                      type="button"
+                      onClick={() => triggerRoadTool(tk)}
+                      className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold bg-card hover:scale-[1.02] active:scale-95 transition-all cursor-pointer shadow-xs"
+                      style={{ borderColor: meta.color }}
+                    >
+                      <kbd
+                        className="inline-flex h-5 w-5 items-center justify-center rounded font-mono text-[11px] font-bold text-slate-950"
+                        style={{ background: meta.color }}
+                      >
+                        {tk}
+                      </kbd>
+                      <span className="text-fg">{meta.name}</span>
+                      <span className="hidden sm:inline font-normal text-[11px] text-fg-muted">
+                        ({meta.desc})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-mono text-[11px] text-fg-muted">
+                Keys: <strong className="text-fg">{currentStageCfg.tools.join(' / ')}</strong> · ←/→ Steer · P Pause
+              </span>
+            </>
+          ) : (
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {BOSS_TOOLS.map(bt => (
+                <button
+                  key={bt.key}
+                  type="button"
+                  onClick={() => throwBossTool(bt.key)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold bg-card hover:scale-[1.02] active:scale-95 transition-all cursor-pointer shadow-xs"
+                  style={{ borderColor: bt.color }}
+                >
+                  <kbd
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold text-slate-950"
+                    style={{ background: bt.color }}
+                  >
+                    {bt.key}
+                  </kbd>
+                  <span className="text-fg truncate">{bt.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
