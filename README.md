@@ -127,6 +127,25 @@ flowchart LR
 
 ---
 
+## Estimated Cost
+
+Running the full live workshop from scratch and tearing it down after **~2 hours** costs **under $1.00** (estimates based on standard `us-west1` / `us-central1` on-demand GCP pricing):
+
+| Resource | Configuration | Est. Hourly Rate | Est. 2-Hour Workshop |
+|---|---|---|---|
+| **GKE Cluster Control Plane** | 1 zonal Standard cluster (`us-west1-c`) | $0.10 / hr *(free for 1st zonal cluster per billing account)* | $0.00 – $0.20 |
+| **GKE Worker Nodes** | `2 × e2-standard-4` (4 vCPU, 16 GB RAM each) | ~$0.27 / hr | ~$0.54 |
+| **Node Boot Disks** | `2 × 50 GB` `pd-balanced` | ~$0.014 / hr | ~$0.03 |
+| **Postgres Persistent Disk** | `1 × 500 GiB` `pd-standard` (HDD) | ~$0.027 / hr | ~$0.06 |
+| **Cloud Storage + Artifact Registry** | ~200 MB snapshots + ~800 MB container images | < $0.01 | < $0.01 |
+| **Gemini Models + Memory Bank** | ~6–8 agent turns + 3 seeded Memory Bank facts | Usage-based | < $0.05 |
+| **Cloud Shell** | Workbench UI (`:3000`) & API (`:8000`) | $0.00 | $0.00 |
+| **Total (with teardown)** | | **~$0.31 – $0.41 / hr** | **~$0.68 – $0.89** |
+
+> **Remember to clean up:** Leaving the cluster running 24/7 costs roughly **~$7.50 – $10 / day** (~$225 – $300 / month). Run `./scripts/teardown.sh` as soon as you finish the workshop to delete the GKE cluster, disks, snapshot bucket, Artifact Registry repo, service account, and Memory Bank.
+
+---
+
 ## Author Verification Suite
 
 ```bash
