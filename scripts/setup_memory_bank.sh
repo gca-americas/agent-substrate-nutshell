@@ -29,12 +29,20 @@ gcloud services enable \
   --project="${PROJECT_ID}"
 
 SA_EMAIL="demo-gemini-sa@${PROJECT_ID}.iam.gserviceaccount.com"
-gcloud iam service-accounts describe "${SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1 || \
+if ! gcloud iam service-accounts describe "${SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   gcloud iam service-accounts create demo-gemini-sa --display-name="Gemini Platform Egress SA" --project="${PROJECT_ID}"
+  # Wait briefly for IAM service account eventual consistency before binding roles
+  sleep 5
+fi
 
 for ROLE in roles/aiplatform.user roles/cloudaicompanion.user roles/serviceusage.serviceUsageConsumer; do
-  gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-    --member="serviceAccount:${SA_EMAIL}" --role="${ROLE}" --condition=None --quiet >/dev/null
+  for ATTEMPT in 1 2 3 4 5; do
+    if gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+      --member="serviceAccount:${SA_EMAIL}" --role="${ROLE}" --condition=None --quiet >/dev/null 2>&1; then
+      break
+    fi
+    sleep 3
+  done
 done
 gcloud iam service-accounts add-iam-policy-binding "${SA_EMAIL}" \
   --member="serviceAccount:${PROJECT_ID}.svc.id.goog[agent-demo/gemini-token-refresher]" \
