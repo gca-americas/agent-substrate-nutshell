@@ -59,6 +59,14 @@ if gcloud iam service-accounts describe "${NODE_GSA}" --project="${PROJECT_ID}" 
     --member="serviceAccount:${NODE_GSA}" \
     --role="roles/artifactregistry.reader" --quiet >/dev/null
 fi
+PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)' 2>/dev/null || true)"
+if [ -n "${PROJECT_NUMBER}" ]; then
+  gcloud artifacts repositories add-iam-policy-binding demo-agents \
+    --location="${GCE_REGION}" \
+    --project="${PROJECT_ID}" \
+    --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${PROJECT_ID}.svc.id.goog/subject/ns/ate-system/sa/atelet" \
+    --role="roles/artifactregistry.reader" --quiet >/dev/null
+fi
 
 mkdir -p "$ROOT_DIR/lab/.ssh" && chmod 700 "$ROOT_DIR/lab/.ssh"
 [ -f "$ROOT_DIR/lab/.ssh/id_ed25519" ] || \
