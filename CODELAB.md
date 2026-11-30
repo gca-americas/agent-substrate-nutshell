@@ -43,14 +43,14 @@ Each part of the demo maps directly to a production agent infrastructure require
 
 ### What you will learn
 
-- Bootstrap a GKE cluster (`rapid` channel, Dataplane V2, `e2-standard-4`) and Cloud Storage snapshot bucket for Agent Substrate.
-- Explain why stateful AI agents hit a wall on traditional Kubernetes workloads and how Agent Substrate's two control planes solve it.
-- Install `kubectl-ate` and deploy `ate-system` (`ate-api-server`, `postgres-0`, `atelet`, `atenet-router`, `atenet-egress`, and `k8s-credential-provider`).
-- Configure Workload Identity, a Kubernetes Secret token refresher, and **Gemini Platform Memory Bank** with seeded cross-session facts.
-- Inspect and test both Bob's Antigravity CLI container and Alice's Google ADK container locally in Cloud Shell Docker.
-- Wire **Zero-Secrets Egress** (`4-gemini-egress-policy.yaml`, `0-credential-provider.yaml`, and a local metadata stub) and push pinned `@sha256` container images to Artifact Registry.
-- Configure a 1-Pod gVisor `WorkerPool` and `ActorTemplates` (`durableDir` + `SNAPSHOT_FIDELITY_MEMORY`).
-- Run a 3-Act multiplexing demo where Alice and Bob swap onto the exact same warm Pod, then SSH into each sandbox to verify gVisor and filesystem isolation.
+- Provision a GKE cluster and Cloud Storage snapshot bucket ready for Agent Substrate.
+- Understand why stateful AI agents break standard Kubernetes assumptions and how Agent Substrate decouples agent sessions from Pods.
+- Deploy Agent Substrate onto GKE to manage warm sandboxes, snapshotting, and request routing.
+- Set up IAM Workload Identity and seed cross-session customer context in **Gemini Platform Memory Bank**.
+- Build and test two different stateful AI agents—a coding agent (Antigravity CLI) and a research agent (Google ADK)—locally in Docker.
+- Keep Google Cloud credentials completely out of agent sandboxes with **Zero-Secrets Egress** and publish both agent images to Artifact Registry.
+- Create a shared single-Pod gVisor warm pool and register both agents with full memory and workspace persistence.
+- Watch both agents take turns sharing that exact same warm Pod—hibernating idle sessions to Cloud Storage (`$0` compute) and waking in under 500 ms—then SSH into each sandbox to verify tenant isolation.
 
 ### Architecture
 
