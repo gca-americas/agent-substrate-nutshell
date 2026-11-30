@@ -11,6 +11,7 @@ export interface StepShellProps {
   title?: string;
   logo?: React.ReactNode;
   topBanner?: React.ReactNode;
+  rightActions?: React.ReactNode;
   apiBase?: string;
   enableKeyboardNav?: boolean;
   children: React.ReactNode;
@@ -28,6 +29,7 @@ export function StepShell({
   title,
   logo,
   topBanner,
+  rightActions,
   apiBase = '/api/workbench',
   enableKeyboardNav = true,
   children,
@@ -73,6 +75,7 @@ export function StepShell({
           homeId={homeId}
           title={title}
           logo={logo}
+          rightActions={rightActions}
         />
       </header>
 

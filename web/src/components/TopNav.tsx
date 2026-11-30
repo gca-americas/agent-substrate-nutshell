@@ -18,6 +18,7 @@ export interface TopNavProps {
   homeId?: string;
   title?: string;
   logo?: React.ReactNode;
+  rightActions?: React.ReactNode;
   className?: string;
 }
 
@@ -28,6 +29,7 @@ export function TopNav({
   homeId = 'briefing',
   title = 'Project Workbench',
   logo,
+  rightActions,
   className = '',
 }: TopNavProps) {
   const { t, i18n } = useTranslation();
@@ -140,8 +142,9 @@ export function TopNav({
           })}
         </div>
 
-        {/* Language & Theme Controls */}
-        <div className="flex items-center space-x-3 shrink-0">
+        {/* Language, Theme & Extra Controls */}
+        <div className="flex items-center space-x-2.5 shrink-0">
+          {rightActions}
           <label
             className="relative flex items-center gap-1.5 text-fg-muted hover:text-fg transition-colors cursor-pointer"
             title={t('workbench.topNav.language')}

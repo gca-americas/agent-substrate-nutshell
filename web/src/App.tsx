@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Gamepad2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Ambience, StepShell, WorkshopStep } from './components';
+import { AgentAdventureGame } from './components/AgentAdventureGame';
 import { ModeStatusBar } from './components/WorkshopPanels';
 import { labApi, type LabState } from './lib/labApi';
 import { BriefingView } from './steps/BriefingView';
@@ -40,6 +42,7 @@ export default function App() {
     }
   });
   const [labState, setLabState] = useState<LabState | null>(null);
+  const [gameOpen, setGameOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -94,6 +97,26 @@ export default function App() {
         steps={STEPS}
         activeStepId={activeStep}
         onSelectStep={setActiveStep}
+        enableKeyboardNav={!gameOpen}
+        rightActions={
+          <button
+            id="open-arcade-btn"
+            type="button"
+            onClick={() => setGameOpen(true)}
+            title="Play Agent Substrate Adventure while GKE spins up"
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.03]"
+            style={{
+              borderColor: anyJobRunning ? 'var(--accent)' : 'var(--hairline-strong)',
+              background: anyJobRunning
+                ? 'color-mix(in srgb, var(--accent) 14%, var(--card))'
+                : 'var(--card)',
+              color: anyJobRunning ? 'var(--accent)' : 'var(--fg)',
+            }}
+          >
+            <Gamepad2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Play</span>
+          </button>
+        }
         topBanner={
           <ModeStatusBar
             labState={labState}
@@ -148,6 +171,12 @@ export default function App() {
           <Step7SshRecap labState={labState} onStateChange={setLabState} />
         )}
       </StepShell>
+
+      <AgentAdventureGame
+        open={gameOpen}
+        onClose={() => setGameOpen(false)}
+        labState={labState}
+      />
     </div>
   );
 }
