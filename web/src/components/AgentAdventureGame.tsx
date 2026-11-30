@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { LabState } from '../lib/labApi';
+import { useArcade } from './ArcadeContext';
 
 interface Props {
   open: boolean;
@@ -2139,6 +2140,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     return () => cancelAnimationFrame(rafId);
   }, [open, addPopup, markStagePassed, nextBossProblem, spawnBurst, startStage, syncHudNow, syncStatus]);
 
+  const { isWaiting } = useArcade();
   if (!open) return null;
 
   const gkeRunning = labState?.jobs?.gke?.status === 'running';
@@ -2183,6 +2185,18 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               >
                 <Loader2 className="w-3 h-3 animate-spin" />
                 GKE spinning up...
+              </span>
+            ) : isWaiting ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--accent) 40%, transparent)',
+                  color: 'var(--accent)',
+                  background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                }}
+              >
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Action running...
               </span>
             ) : gkeReady ? (
               <span

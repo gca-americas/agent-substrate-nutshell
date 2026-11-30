@@ -3,6 +3,7 @@ import { Gamepad2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Ambience, StepShell, WorkshopStep } from './components';
 import { AgentAdventureGame } from './components/AgentAdventureGame';
+import { ArcadeProvider, useArcade } from './components/ArcadeContext';
 import { ModeStatusBar } from './components/WorkshopPanels';
 import { labApi, type LabState } from './lib/labApi';
 import { BriefingView } from './steps/BriefingView';
@@ -30,6 +31,31 @@ const STEPS: WorkshopStep[] = [
   { id: 'step-10', stepNumber: 10, labelKey: 'workshop.steps.step10' },
 ];
 
+function TopRightArcadeButton({ atStep23 }: { atStep23: boolean }) {
+  const { openArcade, isWaiting } = useArcade();
+  if (!atStep23 && !isWaiting) return null;
+
+  return (
+    <button
+      id="open-arcade-btn"
+      type="button"
+      onClick={openArcade}
+      title="Play Agent Substrate Adventure while waiting"
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.03] animate-rise"
+      style={{
+        borderColor: isWaiting ? 'var(--accent)' : 'var(--hairline-strong)',
+        background: isWaiting
+          ? 'color-mix(in srgb, var(--accent) 14%, var(--card))'
+          : 'var(--card)',
+        color: isWaiting ? 'var(--accent)' : 'var(--fg)',
+      }}
+    >
+      <Gamepad2 className="w-3.5 h-3.5" />
+      <span className="hidden sm:inline">Play</span>
+    </button>
+  );
+}
+
 export default function App() {
   const { t } = useTranslation();
   const [activeStep, setActiveStep] = useState<string>(() => {
@@ -44,7 +70,7 @@ export default function App() {
   const [labState, setLabState] = useState<LabState | null>(null);
   const [gameOpen, setGameOpen] = useState(false);
   const [step2SubStep, setStep2SubStep] = useState(0);
-  const showArcadeButton = activeStep === 'step-2' && step2SubStep === 2;
+  const atStep23 = activeStep === 'step-2' && step2SubStep === 2;
 
   useEffect(() => {
     try {
@@ -91,37 +117,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-stage text-fg font-sans relative overflow-x-clip flex flex-col">
-      <Ambience beam={false} />
+    <ArcadeProvider onOpen={() => setGameOpen(true)} externalWaiting={anyJobRunning}>
+      <div className="min-h-screen bg-stage text-fg font-sans relative overflow-x-clip flex flex-col">
+        <Ambience beam={false} />
 
-      <StepShell
-        title={t('workshop.title')}
-        steps={STEPS}
-        activeStepId={activeStep}
-        onSelectStep={setActiveStep}
-        enableKeyboardNav={!gameOpen}
-        rightActions={
-          showArcadeButton ? (
-            <button
-              id="open-arcade-btn"
-              type="button"
-              onClick={() => setGameOpen(true)}
-              title="Play Agent Substrate Adventure while GKE spins up"
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer hover:scale-[1.03] animate-rise"
-              style={{
-                borderColor: anyJobRunning ? 'var(--accent)' : 'var(--hairline-strong)',
-                background: anyJobRunning
-                  ? 'color-mix(in srgb, var(--accent) 14%, var(--card))'
-                  : 'var(--card)',
-                color: anyJobRunning ? 'var(--accent)' : 'var(--fg)',
-              }}
-            >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Play</span>
-            </button>
-          ) : null
-        }
-        topBanner={
+        <StepShell
+          title={t('workshop.title')}
+          steps={STEPS}
+          activeStepId={activeStep}
+          onSelectStep={setActiveStep}
+          enableKeyboardNav={!gameOpen}
+          rightActions={<TopRightArcadeButton atStep23={atStep23} />}
+          topBanner={
           <ModeStatusBar
             labState={labState}
             onToggleMode={handleToggleMode}
@@ -180,11 +187,12 @@ export default function App() {
         )}
       </StepShell>
 
-      <AgentAdventureGame
-        open={gameOpen}
-        onClose={() => setGameOpen(false)}
-        labState={labState}
-      />
-    </div>
+        <AgentAdventureGame
+          open={gameOpen}
+          onClose={() => setGameOpen(false)}
+          labState={labState}
+        />
+      </div>
+    </ArcadeProvider>
   );
 }

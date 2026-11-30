@@ -18,6 +18,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { DiagramLightbox } from '../illustrations/parts';
 import type { SetupJobState } from '../lib/labApi';
+import { PlayWhileWaitingButton, useArcadeWaiting } from './ArcadeContext';
 import { TerminalBlock } from './WorkshopPanels';
 
 export interface ScriptStageBlock {
@@ -74,6 +75,7 @@ export function AnimatedSetupRunner({
   const { t } = useTranslation();
   const isRunning = job?.status === 'running';
   const hasError = job?.status === 'error';
+  useArcadeWaiting(isRunning);
 
   const [manuallyClosed, setManuallyClosed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(() => {
@@ -191,6 +193,8 @@ export function AnimatedSetupRunner({
               : runLabel}
           </span>
         </button>
+
+        {isRunning && <PlayWhileWaitingButton />}
 
         <button
           id={`${id}-toggle-script`}

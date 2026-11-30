@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DiagramLightbox } from '../illustrations/parts';
+import { PlayWhileWaitingButton, useArcadeWaiting } from './ArcadeContext';
 import {
   DocCodeBlock,
   RunButton,
@@ -43,6 +44,7 @@ export function ActionStepSequence<K extends string>({
   const { t } = useTranslation();
   const [busyStep, setBusyStep] = useState<K | null>(null);
   const [zoomedStep, setZoomedStep] = useState<K | null>(null);
+  useArcadeWaiting(busyStep !== null);
   const [localLogs, setLocalLogs] = useState<Partial<Record<K, string>>>({});
   const [errors, setErrors] = useState<Partial<Record<K, string>>>({});
 
@@ -133,6 +135,7 @@ export function ActionStepSequence<K extends string>({
                           label={spec.buttonLabel}
                           busyLabel={spec.busyLabel}
                         />
+                        {isBusy && <PlayWhileWaitingButton />}
                         {isDone && (
                           <span
                             className="inline-flex items-center gap-1.5 text-xs font-mono"
@@ -162,6 +165,7 @@ export function ActionStepSequence<K extends string>({
                 label={spec.buttonLabel}
                 busyLabel={spec.busyLabel}
               />
+              {isBusy && <PlayWhileWaitingButton />}
               {isDone && (
                 <span
                   className="inline-flex items-center gap-1.5 text-xs font-mono"
