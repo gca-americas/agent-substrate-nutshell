@@ -19,13 +19,37 @@ interface Props {
   labState: LabState | null;
 }
 
-type GameStatus = 'ready' | 'stage-intro' | 'playing' | 'paused' | 'stage-clear' | 'victory' | 'gameover';
+type GameStatus =
+  | 'ready'
+  | 'stage-intro'
+  | 'playing'
+  | 'paused'
+  | 'stage-clear'
+  | 'stage-failed'
+  | 'victory';
+
 type RoadTool = 'K' | 'L' | 'J';
-type BossTool = '1' | '2' | '3' | '4';
+type BossTool = 'L' | 'K' | 'J' | 'H';
+
+interface StageDef {
+  stage: number;
+  mode: 'road' | 'boss';
+  short: string;
+  label: string;
+  title: string;
+  goalCount: number; // road: solved count (ignored when timedSec > 0); boss: Boss HP
+  timedSec?: number; // S4: 90s endurance run
+  speed: number;
+  roadTools?: RoadTool[];
+  bossTools?: BossTool[];
+  bossFireInterval?: number;
+  bossSpread?: number;
+  brief: string;
+  takeaway: string;
+}
 
 interface RoadProblem {
   label: string;
-  sub: string;
   answer: RoadTool;
   badgeColor: string;
   successTip: string;
@@ -52,17 +76,28 @@ interface TrackComputer {
   missed: boolean;
 }
 
-interface BossProjectile {
+interface PlayerRock {
   x: number;
   y: number;
   startX: number;
   startY: number;
   targetX: number;
   targetY: number;
-  t: number; // 0..1
+  t: number;
   tool: BossTool;
   color: string;
   label: string;
+}
+
+interface BossAttack {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  kind: 'bolt' | 'wave';
+  label: string;
+  hit: boolean;
 }
 
 interface FloatingPopup {
@@ -87,48 +122,113 @@ const CANVAS_W = 680;
 const CANVAS_H = 390;
 const HORIZON_Y = 126;
 const PLAYER_Y = 336;
-const HIGH_SCORE_KEY = 'agent_substrate_academy_best_v2';
+const HIGH_SCORE_KEY = 'agent_substrate_academy_best_v3';
 
-const STAGE_CONFIG = [
+const STAGES: StageDef[] = [
   {
     stage: 1,
-    short: 'S1: K8s',
+    mode: 'road',
+    short: 'S1',
+    label: 'S1: K8s',
     title: 'STAGE 1 · HOST ON KUBERNETES',
-    goalCount: 4,
+    goalCount: 5,
     speed: 0.25,
-    tools: ['K'] as RoadTool[],
-    brief: 'Host standard apps & LLMs on Kubernetes. Press [K] to jump over each PC & collect $!',
-    takeaway: 'Kubernetes Deployments & Pods are ideal for stateless web apps and LLM serving.',
+    roadTools: ['K'],
+    brief: 'Host steady apps & LLMs on Kubernetes. Press [K] to jump over each PC & grab $!',
+    takeaway: 'Kubernetes Pods & Deployments excel at steady web APIs and LLM serving.',
   },
   {
     stage: 2,
-    short: 'S2: +Knative',
+    mode: 'road',
+    short: 'S2',
+    label: 'S2: +Knative',
     title: 'STAGE 2 · LONG-RUNNING VS. IDEMPOTENT',
     goalCount: 6,
     speed: 0.27,
-    tools: ['K', 'L'] as RoadTool[],
-    brief: 'Press [K] for long-running Pods/LLMs · Press [L] for idempotent scale-to-zero jobs!',
-    takeaway: 'Knative scales stateless idempotent jobs to zero ($0 idle), while Pods keep steady apps running.',
+    roadTools: ['K', 'L'],
+    brief: '[K] K8s Pod (long-running / LLM)  ·  [L] Knative (idempotent scale-to-zero)!',
+    takeaway: 'Knative scales idempotent bursts to $0 while K8s Pods keep steady workloads running.',
   },
   {
     stage: 3,
-    short: 'S3: +Substrate',
+    mode: 'road',
+    short: 'S3',
+    label: 'S3: +Substrate',
     title: 'STAGE 3 · HOSTING STATEFUL AI AGENTS',
     goalCount: 7,
-    speed: 0.28,
-    tools: ['K', 'L', 'J'] as RoadTool[],
-    brief: '[K] LLM / App  ·  [L] Idempotent App  ·  [J] Stateful AI Agent (Agent Substrate)!',
+    speed: 0.29,
+    roadTools: ['K', 'L', 'J'],
+    brief: '[K] LLM / App  ·  [L] Idempotent  ·  [J] Stateful AI Agent (Agent Substrate)!',
     takeaway: 'AI agents hold RAM + files yet sit 95% idle — Agent Substrate freezes them to GCS ($0) and thaws in <500ms.',
   },
   {
     stage: 4,
-    short: 'S4: Boss',
-    title: 'STAGE 4 · PRODUCTION BOSS BATTLE!',
+    mode: 'road',
+    short: 'S4',
+    label: 'S4: 90s Dash',
+    title: 'STAGE 4 · 90s TURBO ARCHITECTURE DASH!',
+    goalCount: 999,
+    timedSec: 90,
+    speed: 0.44,
+    roadTools: ['K', 'L', 'J'],
+    brief: 'Faster road for 90 seconds! Classify LLMs [K], Idempotent [L], and AI Agents [J]!',
+    takeaway: 'You routed 90 seconds of mixed cloud traffic! Next up: Production Boss Battles!',
+  },
+  {
+    stage: 5,
+    mode: 'boss',
+    short: 'S5',
+    label: 'S5: gVisor',
+    title: 'STAGE 5 · BOSS 1 — UNTRUSTED CODE',
+    goalCount: 4,
+    speed: 0,
+    bossTools: ['L'],
+    bossFireInterval: 2.35,
+    bossSpread: 1,
+    brief: 'Dodge Boss attacks (←/→ or A/D, Space jump) and throw [L] gVisor rocks at security threats!',
+    takeaway: 'gVisor traps untrusted Python & bash syscalls in user space, protecting the host kernel.',
+  },
+  {
+    stage: 6,
+    mode: 'boss',
+    short: 'S6',
+    label: 'S6: +Egress',
+    title: 'STAGE 6 · BOSS 2 — ZERO-SECRETS EGRESS',
+    goalCount: 5,
+    speed: 0,
+    bossTools: ['L', 'K'],
+    bossFireInterval: 2.05,
+    bossSpread: 1,
+    brief: 'Dodge Boss bolts! Throw [L] gVisor (Security) or [K] atenet-egress (Secure Data / Secrets)!',
+    takeaway: 'atenet-egress blocks the metadata server and injects fresh Workload Identity tokens outside gVisor.',
+  },
+  {
+    stage: 7,
+    mode: 'boss',
+    short: 'S7',
+    label: 'S7: +Pool',
+    title: 'STAGE 7 · BOSS 3 — WORKERPOOL SCALE',
     goalCount: 6,
     speed: 0,
-    tools: [] as RoadTool[],
-    brief: 'The Chaos Boss raises agent problems! Throw the right Substrate tool rock [1–4] to attack!',
-    takeaway: 'gVisor isolates code, atenet-egress protects secrets, WorkerPool scales warm Pods, and GCS Snapshots save idle RAM!',
+    bossTools: ['L', 'K', 'J'],
+    bossFireInterval: 1.85,
+    bossSpread: 2,
+    brief: 'Dodge double bolts! [L] gVisor · [K] atenet-egress · [J] WorkerPool (Lots of Agents)!',
+    takeaway: 'WorkerPool multiplexes thousands of agent Actors across warm Pods with zero etcd churn.',
+  },
+  {
+    stage: 8,
+    mode: 'boss',
+    short: 'S8',
+    label: 'S8: Final',
+    title: 'STAGE 8 · FINAL BOSS — FULL AGENT SUBSTRATE!',
+    goalCount: 8,
+    speed: 0,
+    bossTools: ['L', 'K', 'J', 'H'],
+    bossFireInterval: 1.6,
+    bossSpread: 2,
+    brief: 'Dodge bolts & waves! [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot!',
+    takeaway: 'Mastered! gVisor + atenet-egress + WorkerPool + GCS Snapshots power production AI agents on GKE.',
   },
 ];
 
@@ -136,7 +236,6 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
   K: [
     {
       label: 'HOST LLM',
-      sub: 'GPU serving',
       answer: 'K',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Pod + Inference Gateway serves LLMs reliably!',
@@ -144,15 +243,13 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
     },
     {
       label: 'LONG-RUNNING APP',
-      sub: 'steady web API',
       answer: 'K',
       badgeColor: '#38bdf8',
-      successTip: '✓ K8s Deployment keeps steady web APIs always on!',
+      successTip: '✓ K8s Deployment keeps long-running apps steady!',
       wrongHint: 'Long-running apps need [K] K8s Pod!',
     },
     {
       label: 'STATELESS API',
-      sub: 'always-on service',
       answer: 'K',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Deployment scales stateless APIs cleanly!',
@@ -162,25 +259,22 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
   L: [
     {
       label: 'IDEMPOTENT APP',
-      sub: 'bursty webhook',
       answer: 'L',
       badgeColor: '#fbbf24',
       successTip: '✓ Knative scales stateless idempotent apps to $0!',
       wrongHint: 'Idempotent bursty jobs fit [L] Knative!',
     },
     {
-      label: 'EVENT WORKER',
-      sub: 'stateless batch',
+      label: 'EVENT WEBHOOK',
       answer: 'L',
       badgeColor: '#fbbf24',
-      successTip: '✓ Knative handles stateless event bursts with $0 idle!',
-      wrongHint: 'Stateless event bursts belong on [L] Knative!',
+      successTip: '✓ Knative handles stateless event bursts at $0 idle!',
+      wrongHint: 'Stateless webhooks belong on [L] Knative!',
     },
   ],
   J: [
     {
       label: 'AI AGENT (95% IDLE)',
-      sub: 'RAM + /workspace',
       answer: 'J',
       badgeColor: '#34d399',
       successTip: '✓ Agent Substrate snapshots RAM + disk to GCS ($0 idle)!',
@@ -188,7 +282,6 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
     },
     {
       label: 'ALICE · ADK AGENT',
-      sub: 'multi-turn memory',
       answer: 'J',
       badgeColor: '#34d399',
       successTip: '✓ Substrate preserves InMemorySessionService across thaw!',
@@ -196,7 +289,6 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
     },
     {
       label: 'BOB · CODE AGENT',
-      sub: 'runs pytest & bash',
       answer: 'J',
       badgeColor: '#34d399',
       successTip: '✓ Substrate sandboxes Bob in gVisor on a shared warm Pod!',
@@ -205,52 +297,52 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
   ],
 };
 
-const BOSS_PROBLEMS: BossProblem[] = [
-  {
+const ROAD_TOOL_META: Record<RoadTool, { name: string; desc: string; color: string }> = {
+  K: { name: 'K8s Pod', desc: 'LLM / Steady', color: '#38bdf8' },
+  L: { name: 'Knative', desc: 'Idempotent', color: '#fbbf24' },
+  J: { name: 'Substrate', desc: 'AI Agent', color: '#34d399' },
+};
+
+const BOSS_PROBLEMS: Record<BossTool, BossProblem> = {
+  L: {
     title: 'UNTRUSTED CODE / SECURITY!',
     desc: 'Agent runs arbitrary Python & bash syscalls!',
-    answer: '1',
+    answer: 'L',
     color: '#f87171',
     successTip: '✓ DIRECT HIT! gVisor traps untrusted syscalls in user space!',
-    wrongHint: 'Blocked! Untrusted code & security requires [1] gVisor!',
+    wrongHint: 'Shielded! Security / untrusted code needs [L] gVisor!',
   },
-  {
-    title: 'SECRET LEAK / SECURE DATA!',
-    desc: 'Stop sandboxes from holding GCP credentials!',
-    answer: '2',
+  K: {
+    title: 'STORE SECURE DATA / SECRETS!',
+    desc: 'Keep GCP credentials completely out of sandboxes!',
+    answer: 'K',
     color: '#c084fc',
-    successTip: '✓ DIRECT HIT! atenet-egress injects OAuth outside the sandbox!',
-    wrongHint: 'Blocked! Protecting credentials needs [2] atenet-egress!',
+    successTip: '✓ DIRECT HIT! atenet-egress injects OAuth outside gVisor!',
+    wrongHint: 'Shielded! Securing credentials needs [K] atenet-egress!',
   },
-  {
+  J: {
     title: 'LOTS OF AGENTS AT SCALE!',
-    desc: '1,000s of users need warm Pods without etcd churn!',
-    answer: '3',
+    desc: '1,000s of users sharing warm Pods without etcd churn!',
+    answer: 'J',
     color: '#38bdf8',
-    successTip: '✓ DIRECT HIT! WorkerPool shares warm Pods across many Actors!',
-    wrongHint: 'Blocked! Scaling many agents requires [3] WorkerPool!',
+    successTip: '✓ DIRECT HIT! WorkerPool multiplexes many Actors on warm Pods!',
+    wrongHint: 'Shielded! Scaling many agents needs [J] WorkerPool!',
   },
-  {
-    title: '95% IDLE RAM BURN!',
-    desc: 'Agents wait on humans & LLMs — stop paying 24/7!',
-    answer: '4',
+  H: {
+    title: '95% IDLE RAM COST!',
+    desc: 'Freeze agent RAM + /workspace at $0 compute!',
+    answer: 'H',
     color: '#4ade80',
-    successTip: '✓ DIRECT HIT! GCS Snapshots freeze RAM + files at $0 compute!',
-    wrongHint: 'Blocked! Saving idle RAM + disk needs [4] GCS Snapshot!',
+    successTip: '✓ DIRECT HIT! GCS Snapshots freeze RAM & disk at $0 idle!',
+    wrongHint: 'Shielded! Freezing idle RAM + disk needs [H] GCS Snapshot!',
   },
-];
+};
 
-const BOSS_TOOLS: { key: BossTool; name: string; tag: string; color: string }[] = [
-  { key: '1', name: 'gVisor', tag: 'Security', color: '#f87171' },
-  { key: '2', name: 'atenet-egress', tag: 'Secure Data', color: '#c084fc' },
-  { key: '3', name: 'WorkerPool', tag: 'Lots of Agents', color: '#38bdf8' },
-  { key: '4', name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
-];
-
-const ROAD_TOOL_META: Record<RoadTool, { name: string; desc: string; color: string }> = {
-  K: { name: 'K8s Pod', desc: 'LLM / Steady App', color: '#38bdf8' },
-  L: { name: 'Knative', desc: 'Idempotent App', color: '#fbbf24' },
-  J: { name: 'Substrate', desc: 'Stateful AI Agent', color: '#34d399' },
+const BOSS_TOOL_META: Record<BossTool, { name: string; tag: string; color: string }> = {
+  L: { name: 'gVisor', tag: 'Security', color: '#f87171' },
+  K: { name: 'atenet-egress', tag: 'Secure Data', color: '#c084fc' },
+  J: { name: 'WorkerPool', tag: 'Lots of Agents', color: '#38bdf8' },
+  H: { name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
 };
 
 class RetroSfx {
@@ -307,12 +399,20 @@ class RetroSfx {
   }
 
   throwRock() {
-    this.beep(320, 740, 0.14, 'triangle', 0.07);
+    this.beep(320, 740, 0.13, 'triangle', 0.07);
+  }
+
+  bossShoot() {
+    this.beep(480, 180, 0.14, 'sawtooth', 0.045);
   }
 
   bossHit() {
     this.beep(150, 55, 0.16, 'sawtooth', 0.08, 0);
     this.beep(880, 1175, 0.12, 'square', 0.055, 0.08);
+  }
+
+  playerHurt() {
+    this.beep(220, 70, 0.25, 'sawtooth', 0.08);
   }
 
   wrong() {
@@ -340,16 +440,18 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
   const [muted, setMuted] = useState(false);
   const [stageNum, setStageNum] = useState(1);
   const [tipText, setTipText] = useState(
-    'Pick the right cloud tool for each incoming workload — jump over PCs & collect popping $!'
+    '8-stage campaign: master K8s, Knative & Agent Substrate on the road (S1–S4), then battle the Boss (S5–S8)!'
   );
   const [tipTone, setTipTone] = useState<'neutral' | 'good' | 'warn'>('neutral');
   const [hud, setHud] = useState({
     score: 0,
     savedDollars: 0,
     solved: 0,
-    goal: 4,
-    bossHp: 6,
-    bossMaxHp: 6,
+    goal: 5,
+    timeLeft: 0,
+    playerHp: 3,
+    bossHp: 4,
+    bossMaxHp: 4,
     highScore: (() => {
       try {
         return Number(localStorage.getItem(HIGH_SCORE_KEY) || '0') || 0;
@@ -365,10 +467,14 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     savedDollars: 0,
     highScore: hud.highScore,
     solvedInStage: 0,
-    stageGoal: 4,
+    stageGoal: 5,
+    timedSec: 0,
+    timeLeft: 0,
     speed: 0.25,
     playerX: 0,
     playerTargetX: null as number | null,
+    playerHp: 3,
+    invulnTimer: 0,
     jumpZ: 0,
     jumpVz: 0,
     stumbleTimer: 0,
@@ -383,18 +489,19 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     popups: [] as FloatingPopup[],
     particles: [] as Particle[],
     stageClearTimer: 0,
-    // Boss battle state (Stage 4)
+    // Boss battle state (Stages 5-8)
     bossX: CANVAS_W / 2,
     bossDir: 1,
-    bossHp: 6,
-    bossMaxHp: 6,
+    bossHp: 4,
+    bossMaxHp: 4,
     bossFlash: 0,
     bossShieldFlash: 0,
-    bossProblemIdx: 0,
-    bossProblem: BOSS_PROBLEMS[0],
-    bossQueue: [] as number[],
-    projectiles: [] as BossProjectile[],
-    aimX: CANVAS_W / 2,
+    bossTelegraph: 0,
+    bossAttackTimer: 1.8,
+    bossProblem: BOSS_PROBLEMS.L,
+    bossQueue: [] as BossTool[],
+    rocks: [] as PlayerRock[],
+    attacks: [] as BossAttack[],
     hudSyncAccum: 0,
   });
 
@@ -419,6 +526,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       savedDollars: s.savedDollars,
       solved: s.solvedInStage,
       goal: s.stageGoal,
+      timeLeft: Math.max(0, Math.ceil(s.timeLeft)),
+      playerHp: s.playerHp,
       bossHp: s.bossHp,
       bossMaxHp: s.bossMaxHp,
       highScore: Math.floor(s.highScore),
@@ -446,24 +555,23 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     simRef.current.popups.push({ x, y, text, color, life: 1.1 });
   }, []);
 
-  const nextBossProblem = useCallback(() => {
+  const nextBossProblem = useCallback((tools: BossTool[]) => {
     const s = simRef.current;
     if (s.bossQueue.length === 0) {
-      // Ensure all 4 core problems appear cleanly before repeating
-      s.bossQueue = [0, 1, 2, 3];
-      for (let i = s.bossQueue.length - 1; i > 0; i--) {
+      const bag = [...tools];
+      for (let i = bag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [s.bossQueue[i], s.bossQueue[j]] = [s.bossQueue[j], s.bossQueue[i]];
+        [bag[i], bag[j]] = [bag[j], bag[i]];
       }
+      s.bossQueue = bag;
     }
-    const idx = s.bossQueue.shift() ?? 0;
-    s.bossProblemIdx = idx;
-    s.bossProblem = BOSS_PROBLEMS[idx];
+    const chosen = s.bossQueue.shift() ?? tools[0];
+    s.bossProblem = BOSS_PROBLEMS[chosen];
   }, []);
 
   const startStage = useCallback(
     (targetStage: number, resetScore: boolean, showIntro = true) => {
-      const cfg = STAGE_CONFIG[Math.max(0, Math.min(STAGE_CONFIG.length - 1, targetStage - 1))];
+      const cfg = STAGES[Math.max(0, Math.min(STAGES.length - 1, targetStage - 1))];
       const s = simRef.current;
       s.stage = cfg.stage;
       if (resetScore) {
@@ -472,28 +580,37 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       }
       s.solvedInStage = 0;
       s.stageGoal = cfg.goalCount;
+      s.timedSec = cfg.timedSec ?? 0;
+      s.timeLeft = cfg.timedSec ?? 0;
       s.speed = cfg.speed;
       s.playerX = 0;
       s.playerTargetX = null;
+      s.playerHp = 3;
+      s.invulnTimer = 0;
       s.jumpZ = 0;
       s.jumpVz = 0;
       s.stumbleTimer = 0;
       s.curve = 0;
       s.curveTarget = 0;
-      s.curveTimer = 3.2;
+      s.curveTimer = 3.0;
       s.spawnTimer = 0.35;
       s.computers = [];
       s.popups = [];
       s.particles = [];
-      s.projectiles = [];
+      s.rocks = [];
+      s.attacks = [];
       s.bossX = CANVAS_W / 2;
       s.bossDir = 1;
       s.bossHp = cfg.goalCount;
       s.bossMaxHp = cfg.goalCount;
       s.bossFlash = 0;
       s.bossShieldFlash = 0;
-      s.bossQueue = [0, 1, 2, 3];
-      nextBossProblem();
+      s.bossTelegraph = 0;
+      s.bossAttackTimer = 1.6;
+      s.bossQueue = [];
+      if (cfg.mode === 'boss' && cfg.bossTools) {
+        nextBossProblem(cfg.bossTools);
+      }
       setTipText(cfg.brief);
       setTipTone('neutral');
       syncStatus(showIntro ? 'stage-intro' : 'playing');
@@ -509,61 +626,57 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     [startStage]
   );
 
-  // Player uses a Road Tool key: K (K8s), L (Knative), or J (Agent Substrate)
   const triggerRoadTool = useCallback(
     (tool: RoadTool) => {
       const s = simRef.current;
       if (statusRef.current === 'ready' || statusRef.current === 'stage-intro') {
         syncStatus('playing');
       }
-      if (statusRef.current !== 'playing' || s.stage >= 4) return;
+      if (statusRef.current !== 'playing') return;
+      const cfg = STAGES[s.stage - 1];
+      if (cfg.mode !== 'road' || !cfg.roadTools?.includes(tool)) return;
 
-      const cfg = STAGE_CONFIG[s.stage - 1];
-      if (!cfg.tools.includes(tool)) return;
-
-      // Always jump crisply when deploying a tool!
       if (s.jumpZ <= 0.05) {
         s.jumpVz = 2.6;
         sfxRef.current.jump();
       }
 
-      // Find the nearest unsolved approaching computer in a generous decision window
       const candidates = s.computers
         .filter(c => !c.solved && !c.missed && c.z > -0.02 && c.z < 0.78)
         .sort((a, b) => a.z - b.z);
       const target = candidates[0];
       if (!target) return;
 
-      // Gently glide agent into the computer's lane so keyboard & click players both land cleanly
       s.playerTargetX = target.lane;
-
       const hitX = CANVAS_W / 2 + target.lane * 170;
+
       if (target.problem.answer === tool) {
         target.solved = true;
         target.moneyCollected = true;
         target.moneyPop = 1;
         s.solvedInStage += 1;
         const pts = tool === 'J' ? 250 : tool === 'L' ? 150 : 100;
+        const dollars = tool === 'J' ? 200 : 100;
         s.score += pts;
-        s.savedDollars += tool === 'J' ? 200 : 100;
+        s.savedDollars += dollars;
         sfxRef.current.money();
-        addPopup(hitX, PLAYER_Y - 92, `+$${tool === 'J' ? 200 : 100} · ${ROAD_TOOL_META[tool].name}!`, '#4ade80');
+        addPopup(hitX, PLAYER_Y - 92, `+$${dollars} · ${ROAD_TOOL_META[tool].name}!`, '#4ade80');
         spawnBurst(hitX, PLAYER_Y - 62, '#4ade80', 14);
         setTipText(target.problem.successTip);
         setTipTone('good');
         syncHudNow();
 
-        if (s.solvedInStage >= s.stageGoal) {
-          s.stageClearTimer = 2.6;
+        if (!cfg.timedSec && s.solvedInStage >= s.stageGoal) {
+          s.stageClearTimer = 2.5;
           sfxRef.current.stageClear();
           setTipText(`Stage ${s.stage} Clear! ${cfg.takeaway}`);
           setTipTone('good');
           syncStatus('stage-clear');
         }
       } else {
-        s.stumbleTimer = 0.55;
+        s.stumbleTimer = 0.52;
         sfxRef.current.wrong();
-        addPopup(hitX, PLAYER_Y - 78, `TRY AGAIN!`, '#f87171');
+        addPopup(hitX, PLAYER_Y - 78, `WRONG TOOL!`, '#f87171');
         spawnBurst(hitX, PLAYER_Y - 38, '#f87171', 8);
         setTipText(target.problem.wrongHint);
         setTipTone('warn');
@@ -572,29 +685,29 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     [addPopup, spawnBurst, syncHudNow, syncStatus]
   );
 
-  // Player throws a Substrate Tool rock at the Stage 4 Boss!
   const throwBossTool = useCallback(
     (tool: BossTool) => {
       const s = simRef.current;
       if (statusRef.current === 'stage-intro') {
         syncStatus('playing');
       }
-      if (statusRef.current !== 'playing' || s.stage !== 4) return;
-      if (s.projectiles.length >= 2) return;
+      if (statusRef.current !== 'playing') return;
+      const cfg = STAGES[s.stage - 1];
+      if (cfg.mode !== 'boss' || !cfg.bossTools?.includes(tool)) return;
+      if (s.rocks.length >= 2) return;
 
-      const meta = BOSS_TOOLS.find(t => t.key === tool)!;
-      const startX = CANVAS_W / 2 + s.playerX * 190;
+      const meta = BOSS_TOOL_META[tool];
+      const startX = CANVAS_W / 2 + s.playerX * 220;
       const startY = PLAYER_Y - 46;
-      s.jumpVz = Math.max(s.jumpVz, 1.5);
       sfxRef.current.throwRock();
 
-      s.projectiles.push({
+      s.rocks.push({
         x: startX,
         y: startY,
         startX,
         startY,
         targetX: s.bossX,
-        targetY: 146,
+        targetY: 160,
         t: 0,
         tool,
         color: meta.color,
@@ -607,12 +720,18 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
   const togglePause = useCallback(() => {
     if (statusRef.current === 'playing') {
       syncStatus('paused');
-    } else if (statusRef.current === 'paused' || statusRef.current === 'stage-intro' || statusRef.current === 'ready') {
+    } else if (
+      statusRef.current === 'paused' ||
+      statusRef.current === 'stage-intro' ||
+      statusRef.current === 'ready'
+    ) {
       syncStatus('playing');
-    } else if (statusRef.current === 'gameover' || statusRef.current === 'victory') {
+    } else if (statusRef.current === 'stage-failed') {
+      startStage(simRef.current.stage, false, false);
+    } else if (statusRef.current === 'victory') {
       resetGame(true);
     }
-  }, [resetGame, syncStatus]);
+  }, [resetGame, startStage, syncStatus]);
 
   const toggleMute = useCallback(() => {
     setMuted(prev => {
@@ -648,20 +767,25 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         resetGame(true);
         return;
       }
-      if (e.key === ' ' || e.key === 'Enter') {
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         if (statusRef.current === 'ready') {
           startStage(1, true, true);
         } else if (statusRef.current === 'stage-intro') {
           syncStatus('playing');
         } else if (statusRef.current === 'stage-clear') {
-          startStage(simRef.current.stage + 1, false, true);
-        } else if (statusRef.current === 'victory' || statusRef.current === 'gameover') {
+          if (simRef.current.stage < STAGES.length) {
+            startStage(simRef.current.stage + 1, false, true);
+          } else {
+            syncStatus('victory');
+          }
+        } else if (statusRef.current === 'stage-failed') {
+          startStage(simRef.current.stage, false, false);
+        } else if (statusRef.current === 'victory') {
           resetGame(true);
-        } else if (statusRef.current === 'playing' && simRef.current.stage < 4) {
-          // Space jumps freely in road stages
+        } else if (statusRef.current === 'playing') {
           if (simRef.current.jumpZ <= 0.05) {
-            simRef.current.jumpVz = 2.55;
+            simRef.current.jumpVz = 2.75;
             sfxRef.current.jump();
           }
         }
@@ -679,18 +803,18 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         simRef.current.playerTargetX = null;
       }
 
-      // Stages 1-3 tool keys: K, L, J
       const up = e.key.toUpperCase();
-      if (simRef.current.stage < 4) {
+      const cfg = STAGES[simRef.current.stage - 1];
+      if (cfg.mode === 'road') {
         if (up === 'K' || up === 'L' || up === 'J') {
           e.preventDefault();
           triggerRoadTool(up as RoadTool);
         }
       } else {
-        // Stage 4 Boss tool keys: 1, 2, 3, 4
-        if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        // Boss stages S5–S8: L (gVisor), K (atenet-egress), J (WorkerPool), H (GCS Snapshot)
+        if (up === 'L' || up === 'K' || up === 'J' || up === 'H') {
           e.preventDefault();
-          throwBossTool(e.key as BossTool);
+          throwBossTool(up as BossTool);
         }
       }
     };
@@ -726,15 +850,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       return { x, y, scale: persp, roadHalfW, centerX };
     };
 
-    const pickProblemForStage = (stage: number): RoadProblem => {
-      const cfg = STAGE_CONFIG[stage - 1];
+    const pickProblemForRoad = (tools: RoadTool[]): RoadProblem => {
       const pool: RoadProblem[] = [];
-      for (const tool of cfg.tools) {
-        // Weight newer tools slightly higher so learners practice the new concept!
-        const weight = tool === cfg.tools[cfg.tools.length - 1] ? 2 : 1;
-        for (let w = 0; w < weight; w++) {
-          pool.push(...ROAD_PROBLEMS[tool]);
-        }
+      for (const tool of tools) {
+        const weight = tool === tools[tools.length - 1] ? 2 : 1;
+        for (let w = 0; w < weight; w++) pool.push(...ROAD_PROBLEMS[tool]);
       }
       return pool[Math.floor(Math.random() * pool.length)];
     };
@@ -742,8 +862,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     const update = (dt: number) => {
       const s = simRef.current;
       const curStatus = statusRef.current;
+      const cfg = STAGES[s.stage - 1];
 
-      // Update floating popups & particles in all states
       for (const p of s.popups) {
         p.y -= 36 * dt;
         p.life -= dt * 0.95;
@@ -761,7 +881,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         s.stageClearTimer -= dt;
         s.stridePhase += dt * 8;
         if (s.stageClearTimer <= 0) {
-          if (s.stage < 4) {
+          if (s.stage < STAGES.length) {
             startStage(s.stage + 1, false, true);
           } else {
             syncStatus('victory');
@@ -772,115 +892,226 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
       if (curStatus !== 'playing') return;
 
-      // Shared jump physics
+      // Shared jump & invulnerability physics
       if (s.jumpZ > 0 || s.jumpVz !== 0) {
         s.jumpZ += s.jumpVz * dt;
-        s.jumpVz -= 7.2 * dt;
+        s.jumpVz -= 7.4 * dt;
         if (s.jumpZ <= 0) {
           s.jumpZ = 0;
           s.jumpVz = 0;
         }
       }
       if (s.stumbleTimer > 0) s.stumbleTimer = Math.max(0, s.stumbleTimer - dt);
+      if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - dt);
 
       // Player steering
       let move = 0;
       if (keysRef.current.left) move -= 1;
       if (keysRef.current.right) move += 1;
       if (move !== 0) {
-        s.playerX = Math.max(-0.82, Math.min(0.82, s.playerX + move * 1.45 * dt));
-      } else if (s.playerTargetX !== null) {
+        const steerSpeed = cfg.mode === 'boss' ? 1.55 : 1.45;
+        s.playerX = Math.max(-0.88, Math.min(0.88, s.playerX + move * steerSpeed * dt));
+      } else if (s.playerTargetX !== null && cfg.mode === 'road') {
         const diff = s.playerTargetX - s.playerX;
         s.playerX += diff * Math.min(1, dt * 8);
         if (Math.abs(diff) < 0.02) s.playerTargetX = null;
       }
 
-      // ── STAGE 4: BOSS BATTLE UPDATE ──
-      if (s.stage === 4) {
-        s.stridePhase += dt * 6;
-        // Boss drifts smoothly left & right across the arena
-        s.bossX += s.bossDir * 85 * dt;
-        if (s.bossX > CANVAS_W - 140) s.bossDir = -1;
-        if (s.bossX < 140) s.bossDir = 1;
+      // ── BOSS STAGES (S5 – S8) WITH LIVE BOSS ATTACKS TO DODGE! ──
+      if (cfg.mode === 'boss') {
+        s.stridePhase += dt * 7;
+        const bossSpeed = 75 + (s.stage - 5) * 22;
+        s.bossX += s.bossDir * bossSpeed * dt;
+        if (s.bossX > CANVAS_W - 120) s.bossDir = -1;
+        if (s.bossX < 120) s.bossDir = 1;
         if (s.bossFlash > 0) s.bossFlash = Math.max(0, s.bossFlash - dt);
         if (s.bossShieldFlash > 0) s.bossShieldFlash = Math.max(0, s.bossShieldFlash - dt);
-        s.aimX = s.bossX;
 
-        // Update thrown tool rocks
-        for (const proj of s.projectiles) {
-          proj.t += dt * 2.15;
-          proj.targetX = s.bossX;
-          const u = Math.min(1, proj.t);
-          proj.x = proj.startX + (proj.targetX - proj.startX) * u;
-          proj.y = proj.startY + (proj.targetY - proj.startY) * u - Math.sin(u * Math.PI) * 58;
+        // Boss attack cadence + telegraph!
+        s.bossAttackTimer -= dt;
+        if (s.bossAttackTimer <= 0.45 && s.bossAttackTimer > 0) {
+          s.bossTelegraph = 1;
+        } else {
+          s.bossTelegraph = 0;
+        }
 
-          if (proj.t >= 1) {
-            if (proj.tool === s.bossProblem.answer) {
-              // DIRECT HIT!
+        if (s.bossAttackTimer <= 0) {
+          const interval = cfg.bossFireInterval ?? 2.0;
+          s.bossAttackTimer = interval + Math.random() * 0.45;
+          sfxRef.current.bossShoot();
+
+          const px = CANVAS_W / 2 + s.playerX * 220;
+          const spawnY = 192;
+          const spread = cfg.bossSpread ?? 1;
+          const labels = ['SYSCALL', 'LEAK', 'OOM', 'BUG'];
+          const atkLabel = labels[Math.floor(Math.random() * labels.length)];
+
+          // On S8, occasionally fire a low ground shockwave you can JUMP over with Space!
+          if (s.stage === 8 && Math.random() < 0.34) {
+            const dir = px >= s.bossX ? 1 : -1;
+            s.attacks.push({
+              x: dir > 0 ? 40 : CANVAS_W - 40,
+              y: PLAYER_Y - 12,
+              vx: dir * 215,
+              vy: 0,
+              radius: 16,
+              kind: 'wave',
+              label: 'WAVE',
+              hit: false,
+            });
+          } else {
+            // Aimed red glitch bolt(s) down toward player's current position
+            const dx = px - s.bossX;
+            const dy = PLAYER_Y - 22 - spawnY;
+            const boltSpeed = 165 + (s.stage - 5) * 20;
+            const baseAngle = Math.atan2(dy, dx);
+            const angles = spread === 2 ? [baseAngle - 0.19, baseAngle + 0.19] : [baseAngle];
+            for (const a of angles) {
+              s.attacks.push({
+                x: s.bossX,
+                y: spawnY,
+                vx: Math.cos(a) * boltSpeed,
+                vy: Math.sin(a) * boltSpeed,
+                radius: 11,
+                kind: 'bolt',
+                label: atkLabel,
+                hit: false,
+              });
+            }
+          }
+        }
+
+        // Move Boss attacks & check dodge / hit against player!
+        const playerScreenX = CANVAS_W / 2 + s.playerX * 220;
+        const playerScreenY = PLAYER_Y - 24 - s.jumpZ * 92;
+        for (const atk of s.attacks) {
+          atk.x += atk.vx * dt;
+          atk.y += atk.vy * dt;
+          if (!atk.hit && s.invulnTimer <= 0) {
+            // Waves can be jumped right over (jumpZ > 0.25 clears wave cleanly!)
+            const dist = Math.hypot(atk.x - playerScreenX, atk.y - playerScreenY);
+            const hitRadius = atk.kind === 'wave' ? 24 : 22;
+            if (dist < hitRadius) {
+              atk.hit = true;
+              s.playerHp = Math.max(0, s.playerHp - 1);
+              s.invulnTimer = 1.3;
+              s.stumbleTimer = 0.45;
+              sfxRef.current.playerHurt();
+              addPopup(playerScreenX, playerScreenY - 36, 'OUCH! DODGE ←/→', '#f87171');
+              spawnBurst(playerScreenX, playerScreenY, '#f87171', 12);
+              syncHudNow();
+              if (s.playerHp <= 0) {
+                setTipText('Hit 3 times! Dodge Boss bolts with ←/→ (or A/D) and Space to jump — press SPACE to retry!');
+                setTipTone('warn');
+                syncStatus('stage-failed');
+                return;
+              }
+            }
+          }
+        }
+        s.attacks = s.attacks.filter(
+          a => !a.hit && a.y < CANVAS_H + 30 && a.x > -40 && a.x < CANVAS_W + 40
+        );
+
+        // Update player thrown tool rocks
+        for (const rock of s.rocks) {
+          rock.t += dt * 2.25;
+          rock.targetX = s.bossX;
+          const u = Math.min(1, rock.t);
+          rock.x = rock.startX + (rock.targetX - rock.startX) * u;
+          rock.y = rock.startY + (rock.targetY - rock.startY) * u - Math.sin(u * Math.PI) * 58;
+
+          if (rock.t >= 1) {
+            if (rock.tool === s.bossProblem.answer) {
               s.bossHp = Math.max(0, s.bossHp - 1);
               s.solvedInStage = s.bossMaxHp - s.bossHp;
-              s.bossFlash = 0.45;
+              s.bossFlash = 0.42;
               s.score += 350;
               s.savedDollars += 250;
               sfxRef.current.bossHit();
-              addPopup(s.bossX, 120, `HIT! +$250 (${proj.label})`, '#4ade80');
-              spawnBurst(s.bossX, 146, proj.color, 18);
-              spawnBurst(s.bossX, 140, '#4ade80', 10);
+              addPopup(s.bossX, 122, `HIT! +$250 (${rock.label})`, '#4ade80');
+              spawnBurst(s.bossX, 152, rock.color, 18);
+              spawnBurst(s.bossX, 144, '#4ade80', 10);
               setTipText(s.bossProblem.successTip);
               setTipTone('good');
               syncHudNow();
 
               if (s.bossHp <= 0) {
-                sfxRef.current.victory();
-                s.score += 1000;
-                syncHudNow();
-                setTipText('BOSS DEFEATED! You mastered Kubernetes, Knative, and Agent Substrate!');
-                syncStatus('victory');
-              } else {
-                nextBossProblem();
+                s.attacks = [];
+                if (s.stage === STAGES.length) {
+                  sfxRef.current.victory();
+                  s.score += 1500;
+                  syncHudNow();
+                  setTipText('ALL 8 STAGES CLEARED! You mastered Agent Substrate on GKE!');
+                  syncStatus('victory');
+                } else {
+                  s.stageClearTimer = 2.5;
+                  sfxRef.current.stageClear();
+                  setTipText(`Stage ${s.stage} Clear! ${cfg.takeaway}`);
+                  syncStatus('stage-clear');
+                }
+              } else if (cfg.bossTools) {
+                nextBossProblem(cfg.bossTools);
               }
             } else {
-              // Wrong tool bounced off shield!
-              s.bossShieldFlash = 0.45;
+              s.bossShieldFlash = 0.42;
               sfxRef.current.wrong();
-              addPopup(s.bossX, 130, `SHIELDED! Wrong tool`, '#f87171');
-              spawnBurst(s.bossX, 150, '#94a3b8', 8);
+              addPopup(s.bossX, 130, `SHIELDED!`, '#f87171');
+              spawnBurst(s.bossX, 154, '#94a3b8', 8);
               setTipText(s.bossProblem.wrongHint);
               setTipTone('warn');
             }
           }
         }
-        s.projectiles = s.projectiles.filter(p => p.t < 1);
+        s.rocks = s.rocks.filter(r => r.t < 1);
         return;
       }
 
-      // ── STAGES 1–3: ANTARCTIC ADVENTURE ROAD UPDATE (Thoughtful Pace!) ──
+      // ── ROAD STAGES (S1 – S4, including S4 90s Faster Dash!) ──
+      if (cfg.timedSec) {
+        s.timeLeft -= dt;
+        // Gently ramp up speed slightly over the 90 seconds
+        const elapsedFrac = Math.min(1, (cfg.timedSec - s.timeLeft) / cfg.timedSec);
+        s.speed = cfg.speed + elapsedFrac * 0.1;
+        if (s.timeLeft <= 0) {
+          s.timeLeft = 0;
+          s.stageClearTimer = 2.6;
+          s.score += 800;
+          sfxRef.current.stageClear();
+          setTipText(`90s Turbo Dash Complete! ${cfg.takeaway}`);
+          setTipTone('good');
+          syncHudNow();
+          syncStatus('stage-clear');
+          return;
+        }
+      }
+
       s.curveTimer -= dt;
       if (s.curveTimer <= 0) {
-        s.curveTimer = 3.2 + Math.random() * 2.5;
-        const dirs = [-0.4, -0.2, 0, 0, 0.2, 0.4];
+        s.curveTimer = cfg.timedSec ? 2.2 + Math.random() * 1.8 : 3.2 + Math.random() * 2.5;
+        const dirs = cfg.timedSec ? [-0.55, -0.3, 0, 0.3, 0.55] : [-0.38, -0.18, 0, 0, 0.18, 0.38];
         s.curveTarget = dirs[Math.floor(Math.random() * dirs.length)];
       }
-      s.curve += (s.curveTarget - s.curve) * Math.min(1, dt * 1.1);
+      s.curve += (s.curveTarget - s.curve) * Math.min(1, dt * 1.2);
 
-      const activeSpeed = s.stumbleTimer > 0 ? s.speed * 0.45 : s.speed;
-      s.roadScroll = (s.roadScroll + activeSpeed * 3.4 * dt) % 1;
-      s.stridePhase += dt * (7 + activeSpeed * 18);
+      const activeSpeed = s.stumbleTimer > 0 ? s.speed * 0.48 : s.speed;
+      s.roadScroll = (s.roadScroll + activeSpeed * 3.6 * dt) % 1;
+      s.stridePhase += dt * (7 + activeSpeed * 19);
 
-      // Keep 1 clear computer coming at a calm readable pace (max 2 on road far apart)
       s.spawnTimer -= dt;
+      const maxActive = cfg.timedSec ? 3 : 2;
+      const minZClear = cfg.timedSec ? 0.62 : 0.52;
       const activeUnsolved = s.computers.filter(c => !c.solved && c.z > 0.05);
-      if (s.spawnTimer <= 0 && activeUnsolved.length < 2) {
-        const farEnough = s.computers.every(c => c.z < 0.52);
-        if (farEnough) {
-          s.spawnTimer = 2.05;
-          const lanes = [-0.42, 0, 0.42];
+      if (s.spawnTimer <= 0 && activeUnsolved.length < maxActive && cfg.roadTools) {
+        if (s.computers.every(c => c.z < minZClear)) {
+          s.spawnTimer = cfg.timedSec ? 1.15 : 2.0;
+          const lanes = [-0.46, 0, 0.46];
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
           s.computers.push({
             id: s.nextObjId++,
             lane,
             z: 1.0,
-            problem: pickProblemForStage(s.stage),
+            problem: pickProblemForRoad(cfg.roadTools),
             moneyPop: 0,
             solved: false,
             moneyCollected: false,
@@ -892,17 +1123,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       for (const comp of s.computers) {
         comp.z -= activeSpeed * dt * 0.85;
         if (comp.solved) {
-          comp.moneyPop = Math.min(1.15, comp.moneyPop + dt * 2.2);
+          comp.moneyPop = Math.min(1.15, comp.moneyPop + dt * 2.3);
         } else if (comp.z < 0.72 && comp.z > 0.0) {
-          // Money peeks up out of the monitor as it approaches (like the seal!)
           const phase = Math.max(0, Math.min(1, (0.72 - comp.z) / 0.65));
           comp.moneyPop = 0.25 + Math.sin(phase * Math.PI * 0.85) * 0.65;
         }
 
-        // If an unsolved computer reaches the player without the right tool pressed
         if (!comp.solved && !comp.missed && comp.z <= 0.03) {
           comp.missed = true;
-          s.stumbleTimer = 0.55;
+          s.stumbleTimer = 0.52;
           sfxRef.current.wrong();
           const pr = project(comp.lane, 0.04, s.curve);
           addPopup(pr.x, PLAYER_Y - 72, `USE [${comp.problem.answer}]!`, '#f87171');
@@ -957,13 +1186,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       const h = Math.max(11, 70 * scale);
       const x = cx - w / 2;
 
-      // Ground shadow
       ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
       ctx.beginPath();
       ctx.ellipse(cx, baseY + 2 * scale, w * 0.56, Math.max(2, 7 * scale), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Highlight glow ring for the next computer to solve
       if (isNextTarget && !comp.solved && !comp.missed) {
         ctx.strokeStyle = comp.problem.badgeColor;
         ctx.lineWidth = Math.max(1.5, 3 * scale);
@@ -972,7 +1199,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         ctx.stroke();
       }
 
-      // Desktop chassis
       const baseH = h * 0.28;
       ctx.fillStyle = '#d6d3c4';
       ctx.fillRect(x - w * 0.04, baseY - baseH, w * 1.08, baseH);
@@ -984,7 +1210,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillStyle = comp.solved ? '#22c55e' : comp.problem.badgeColor;
       ctx.fillRect(x + w * 0.1, baseY - baseH * 0.6, Math.max(2, w * 0.1), Math.max(2, baseH * 0.25));
 
-      // CRT Monitor
       const monW = w * 0.88;
       const monH = h * 0.72;
       const monX = cx - monW / 2;
@@ -993,12 +1218,10 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillRect(monX, monY, monW, monH);
       ctx.strokeRect(monX, monY, monW, monH);
 
-      // CRT Screen
       const pad = monW * 0.11;
       ctx.fillStyle = comp.solved ? '#052e16' : '#0f172a';
       ctx.fillRect(monX + pad, monY + pad * 0.85, monW - pad * 2, monH - pad * 1.75);
 
-      // Popping $ bill jumping out of the monitor!
       if (comp.moneyPop > 0.05 && (!comp.moneyCollected || comp.solved)) {
         const lift = comp.moneyPop * (comp.solved ? 84 : 46) * scale;
         drawDollarBill(
@@ -1010,7 +1233,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         );
       }
 
-      // Crisp readable Workload Label Pill floating cleanly above the PC!
       if (scale > 0.25 && !comp.solved) {
         const fontSize = Math.max(10, Math.min(13, Math.round(13.5 * Math.min(1, scale * 1.35))));
         ctx.font = `bold ${fontSize}px monospace`;
@@ -1041,8 +1263,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       groundY: number,
       jumpZ: number,
       stride: number,
-      stumbling: boolean
+      stumbling: boolean,
+      invuln: number
     ) => {
+      if (invuln > 0 && Math.floor(invuln * 14) % 2 === 0) return;
+
       const y = groundY - jumpZ * 92;
       const shScale = Math.max(0.45, 1 - jumpZ * 0.45);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
@@ -1054,7 +1279,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.translate(cx, y);
       if (stumbling) ctx.rotate(Math.sin(stride * 3.5) * 0.22);
 
-      // Feet
       const leftStep = jumpZ > 0.05 ? -5 : Math.sin(stride) * 6;
       const rightStep = jumpZ > 0.05 ? -5 : -Math.sin(stride) * 6;
       ctx.fillStyle = '#0f172a';
@@ -1064,14 +1288,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillRect(-14, 0 + leftStep * 0.45, 11, 4);
       ctx.fillRect(3, 0 + rightStep * 0.45, 11, 4);
 
-      // Torso
       ctx.fillStyle = '#0284c7';
       ctx.fillRect(-16, -34, 32, 28);
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(-16, -34, 32, 28);
 
-      // AI badge backpack
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(-10, -29, 20, 17);
       ctx.strokeStyle = '#0369a1';
@@ -1083,7 +1305,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.textBaseline = 'middle';
       ctx.fillText('AI', 0, -20);
 
-      // Arms
       const armY = jumpZ > 0.08 ? -38 : -28;
       ctx.fillStyle = '#0284c7';
       ctx.fillRect(-23, armY, 7, 14);
@@ -1093,7 +1314,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.strokeRect(-23, armY, 7, 14);
       ctx.strokeRect(16, armY, 7, 14);
 
-      // Head
       ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
       ctx.roundRect(-14, -56, 28, 22, 8);
@@ -1102,7 +1322,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Headphones + antenna
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-17, -51, 4, 12);
       ctx.fillRect(13, -51, 4, 12);
@@ -1122,7 +1341,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     const drawBossArena = (ctx: CanvasRenderingContext2D) => {
       const s = simRef.current;
 
-      // Retro cyber-arena night sky
       const bg = ctx.createLinearGradient(0, 34, 0, CANVAS_H);
       bg.addColorStop(0, '#0f172a');
       bg.addColorStop(0.55, '#1e1b4b');
@@ -1163,12 +1381,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.textBaseline = 'middle';
       ctx.fillText(`CHAOS BOSS HP: ${s.bossHp} / ${s.bossMaxHp}`, CANVAS_W / 2, 53);
 
-      // Boss Problem Speech Banner raised above Boss!
+      // Boss Problem Banner
       const prob = s.bossProblem;
-      const boxW = 360;
+      const boxW = 368;
       const boxH = 44;
-      const boxX = Math.max(16, Math.min(CANVAS_W - boxW - 16, s.bossX - boxW / 2));
-      const boxY = 68;
+      const boxX = Math.max(14, Math.min(CANVAS_W - boxW - 14, s.bossX - boxW / 2));
+      const boxY = 67;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.beginPath();
       ctx.roundRect(boxX, boxY, boxW, boxH, 9);
@@ -1176,7 +1394,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.strokeStyle = prob.color;
       ctx.lineWidth = 2.2;
       ctx.stroke();
-
       ctx.textAlign = 'center';
       ctx.fillStyle = prob.color;
       ctx.font = 'bold 13px monospace';
@@ -1185,13 +1402,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.font = '11px monospace';
       ctx.fillText(prob.desc, boxX + boxW / 2, boxY + 33);
 
-      // Giant Retro Chaos Server Boss Sprite
+      // Boss Sprite
       const bx = s.bossX;
       const by = 166 + Math.sin(s.stridePhase * 0.8) * 5;
       ctx.save();
       ctx.translate(bx, by);
 
-      // Shield flash if wrong tool bounced
       if (s.bossShieldFlash > 0) {
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)';
         ctx.lineWidth = 4;
@@ -1200,47 +1416,44 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         ctx.stroke();
       }
 
-      // Main server-monster body
       ctx.fillStyle = s.bossFlash > 0 ? '#ffffff' : '#334155';
       ctx.fillRect(-52, -38, 104, 72);
       ctx.strokeStyle = prob.color;
       ctx.lineWidth = 3;
       ctx.strokeRect(-52, -38, 104, 72);
 
-      // Angry glowing CRT visor eyes
+      // Visor + eyes
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-40, -24, 80, 26);
       ctx.fillStyle = s.bossFlash > 0 ? '#fde047' : prob.color;
-      // Left & right slanted pixel eyes
       ctx.fillRect(-28, -16, 18, 10);
       ctx.fillRect(10, -16, 18, 10);
 
-      // Server rack grill mouth
-      ctx.fillStyle = '#0f172a';
+      // Mouth / attack cannon (glows bright orange-red right before firing!)
+      ctx.fillStyle = s.bossTelegraph > 0 ? '#ef4444' : '#0f172a';
       ctx.fillRect(-36, 10, 72, 16);
       for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#f59e0b';
+        ctx.fillStyle = s.bossTelegraph > 0 ? '#fde047' : i % 2 === 0 ? '#ef4444' : '#f59e0b';
         ctx.fillRect(-30 + i * 11, 14, 7, 8);
       }
 
-      // Boss mechanical arms holding lightning/problem orbs
+      // Arms
       ctx.fillStyle = '#475569';
       ctx.fillRect(-68, -12, 16, 32);
       ctx.fillRect(52, -12, 16, 32);
       ctx.restore();
 
-      // Aiming dotted line from player pointing straight at the boss weak point!
-      const px = CANVAS_W / 2 + s.playerX * 190;
+      // Dotted aiming line from agent to boss weak point
+      const px = CANVAS_W / 2 + s.playerX * 220;
       ctx.save();
       ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(px, PLAYER_Y - 52);
       ctx.lineTo(s.bossX, by + 20);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Target crosshair reticle on Boss
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1248,13 +1461,41 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.stroke();
       ctx.restore();
 
-      // Thrown Tool Rocks flying toward Boss!
-      for (const proj of s.projectiles) {
+      // Incoming Boss Attacks to Dodge!
+      for (const atk of s.attacks) {
+        if (atk.kind === 'wave') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.ellipse(atk.x, atk.y, 22, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.font = 'bold 9px monospace';
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'center';
+          ctx.fillText('JUMP!', atk.x, atk.y + 3);
+        } else {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(atk.x, atk.y, atk.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.font = 'bold 9px monospace';
+          ctx.fillStyle = '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.fillText(atk.label, atk.x, atk.y - 14);
+        }
+      }
+
+      // Thrown Tool Rocks
+      for (const rock of s.rocks) {
         ctx.save();
-        ctx.translate(proj.x, proj.y);
-        ctx.rotate(proj.t * Math.PI * 4);
-        // Faceted glowing rock/orb
-        ctx.fillStyle = proj.color;
+        ctx.translate(rock.x, rock.y);
+        ctx.rotate(rock.t * Math.PI * 4);
+        ctx.fillStyle = rock.color;
         ctx.beginPath();
         ctx.arc(0, 0, 14, 0, Math.PI * 2);
         ctx.fill();
@@ -1266,11 +1507,10 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         ctx.font = 'bold 10px monospace';
         ctx.fillStyle = '#f8fafc';
         ctx.textAlign = 'center';
-        ctx.fillText(proj.label, proj.x, proj.y - 18);
+        ctx.fillText(rock.label, rock.x, rock.y - 18);
       }
 
-      // Hero Agent at bottom of arena
-      drawAgentHero(ctx, px, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0);
+      drawAgentHero(ctx, px, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0, s.invulnTimer);
     };
 
     const render = () => {
@@ -1280,20 +1520,25 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       if (!ctx) return;
 
       const s = simRef.current;
-      const cfg = STAGE_CONFIG[s.stage - 1];
+      const cfg = STAGES[s.stage - 1];
 
-      if (s.stage === 4) {
+      if (cfg.mode === 'boss') {
         drawBossArena(ctx);
       } else {
-        // ── STAGES 1–3: ANTARCTIC ADVENTURE ROAD ──
         const skyGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-        skyGrad.addColorStop(0, '#1d4ed8');
-        skyGrad.addColorStop(0.55, '#38bdf8');
-        skyGrad.addColorStop(1, '#bae6fd');
+        if (cfg.timedSec) {
+          // Dramatic sunset sky for S4 90s Turbo Dash!
+          skyGrad.addColorStop(0, '#312e81');
+          skyGrad.addColorStop(0.55, '#0284c7');
+          skyGrad.addColorStop(1, '#7dd3fc');
+        } else {
+          skyGrad.addColorStop(0, '#1d4ed8');
+          skyGrad.addColorStop(0.55, '#38bdf8');
+          skyGrad.addColorStop(1, '#bae6fd');
+        }
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y);
 
-        // Clouds + snow mountains
         const cloudShift = -s.curve * 40;
         ctx.fillStyle = 'rgba(255,255,255,0.88)';
         const drawCloud = (cx: number, cy: number, sc: number) => {
@@ -1324,7 +1569,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         ctx.closePath();
         ctx.fill();
 
-        // Ground & perspective road stripes
         ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
@@ -1351,7 +1595,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
           const curbFar = Math.max(2, pFar.roadHalfW * 0.05);
           const curbNear = Math.max(3, pNear.roadHalfW * 0.05);
-          ctx.fillStyle = alt ? '#0284c7' : '#38bdf8';
+          ctx.fillStyle = alt ? (cfg.timedSec ? '#7c3aed' : '#0284c7') : '#38bdf8';
           ctx.beginPath();
           ctx.moveTo(pFar.centerX - pFar.roadHalfW - curbFar, pFar.y);
           ctx.lineTo(pFar.centerX - pFar.roadHalfW, pFar.y);
@@ -1369,7 +1613,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fill();
         }
 
-        // Draw computers back-to-front
         const nextUnsolved = s.computers
           .filter(c => !c.solved && !c.missed && c.z > 0.0)
           .sort((a, b) => a.z - b.z)[0];
@@ -1381,7 +1624,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         }
 
         const heroProj = project(s.playerX, 0.02, s.curve);
-        drawAgentHero(ctx, heroProj.x, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0);
+        drawAgentHero(ctx, heroProj.x, PLAYER_Y, s.jumpZ, s.stridePhase, s.stumbleTimer > 0, 0);
       }
 
       // Particles & Floating Popups
@@ -1412,32 +1655,52 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillStyle = '#fde047';
-      ctx.fillText(cfg.short.toUpperCase(), 12, 17);
+      ctx.fillText(cfg.label.toUpperCase(), 12, 17);
+
+      if (cfg.mode === 'boss') {
+        ctx.fillStyle = '#f87171';
+        const hearts = '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, 3 - s.playerHp));
+        ctx.fillText(`HP ${hearts}`, 148, 17);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('HITS', 230, 17);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 268, 17);
+      } else if (cfg.timedSec) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('TIME', 148, 17);
+        ctx.fillStyle = s.timeLeft <= 15 ? '#f87171' : '#fde047';
+        ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 186, 17);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('SOLVED', 234, 17);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${s.solvedInStage}`, 286, 17);
+      } else {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('SOLVED', 152, 17);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 206, 17);
+      }
 
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText(s.stage === 4 ? 'HITS' : 'SOLVED', 148, 17);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 204, 17);
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('SAVED', 274, 17);
+      ctx.fillText('SAVED', 336, 17);
       ctx.fillStyle = '#4ade80';
-      ctx.fillText(`$${s.savedDollars}`, 320, 17);
+      ctx.fillText(`$${s.savedDollars}`, 382, 17);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#f8fafc';
       ctx.fillText(`SCORE ${Math.floor(s.score)}   BEST ${Math.floor(s.highScore)}`, CANVAS_W - 12, 17);
 
-      // Modal State Overlays on Canvas
+      // Modal Canvas Overlays
       const curStatus = statusRef.current;
       if (
         curStatus === 'ready' ||
         curStatus === 'stage-intro' ||
         curStatus === 'paused' ||
         curStatus === 'stage-clear' ||
+        curStatus === 'stage-failed' ||
         curStatus === 'victory'
       ) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
         ctx.fillRect(0, 35, CANVAS_W, CANVAS_H - 35);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1445,41 +1708,51 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         if (curStatus === 'ready') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 26px monospace';
-          ctx.fillText('AGENT SUBSTRATE ADVENTURE', CANVAS_W / 2, 126);
+          ctx.fillText('AGENT SUBSTRATE ADVENTURE', CANVAS_W / 2, 114);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '13px monospace';
-          ctx.fillText('Solve each incoming workload with the right cloud tool —', CANVAS_W / 2, 164);
-          ctx.fillText('jump over PCs, snatch popping $, then defeat the Chaos Boss!', CANVAS_W / 2, 186);
+          ctx.fillText('8-Stage Retro Campaign while your GKE cluster spins up!', CANVAS_W / 2, 150);
 
           ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 13px monospace';
-          ctx.fillText('Stage 1: [K] K8s   ·   Stage 2: [K] K8s + [L] Knative', CANVAS_W / 2, 224);
-          ctx.fillStyle = '#34d399';
-          ctx.fillText('Stage 3: + [J] Substrate   ·   Stage 4: Boss [1-4] Tools!', CANVAS_W / 2, 248);
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText('S1–S3: Road Training ([K] K8s · [L] Knative · [J] Substrate)', CANVAS_W / 2, 190);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText('S4: 90s Turbo Road Dash (faster mixed traffic!)', CANVAS_W / 2, 214);
+          ctx.fillStyle = '#f87171';
+          ctx.fillText('S5–S8: Boss Battles! Dodge attacks & throw [L][K][J][H]!', CANVAS_W / 2, 238);
 
-          ctx.fillStyle = '#fde047';
+          ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText('Press SPACE or click Play to start', CANVAS_W / 2, 294);
+          ctx.fillText('Press SPACE or click Play to start', CANVAS_W / 2, 290);
         } else if (curStatus === 'stage-intro') {
           ctx.fillStyle = '#fde047';
-          ctx.font = 'bold 23px monospace';
-          ctx.fillText(cfg.title, CANVAS_W / 2, 140);
+          ctx.font = 'bold 22px monospace';
+          ctx.fillText(cfg.title, CANVAS_W / 2, 134);
           ctx.fillStyle = '#f8fafc';
-          ctx.font = '13px monospace';
-          ctx.fillText(cfg.brief, CANVAS_W / 2, 186);
+          ctx.font = '12.5px monospace';
+          ctx.fillText(cfg.brief, CANVAS_W / 2, 180);
 
-          if (s.stage === 4) {
-            ctx.fillStyle = '#c084fc';
+          if (cfg.mode === 'boss') {
+            ctx.fillStyle = '#fca5a5';
             ctx.font = 'bold 13px monospace';
-            ctx.fillText('[1] gVisor  ·  [2] atenet-egress  ·  [3] WorkerPool  ·  [4] GCS Snapshot', CANVAS_W / 2, 224);
+            ctx.fillText(
+              'Watch out: Boss fires attacks! Dodge with ←/→ (or A/D) and SPACE to jump!',
+              CANVAS_W / 2,
+              218
+            );
+          } else if (cfg.timedSec) {
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 13px monospace';
+            ctx.fillText('Survive & route workloads for 90 full seconds!', CANVAS_W / 2, 218);
           } else {
             ctx.fillStyle = '#86efac';
             ctx.font = 'bold 13px monospace';
-            ctx.fillText(`Goal: Solve ${cfg.goalCount} workloads at a calm pace to unlock the next level`, CANVAS_W / 2, 224);
+            ctx.fillText(`Goal: Solve ${cfg.goalCount} workloads to unlock Stage ${cfg.stage + 1}`, CANVAS_W / 2, 218);
           }
+
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText('Press SPACE (or any tool key) to begin!', CANVAS_W / 2, 276);
+          ctx.fillText('Press SPACE (or any tool key) to begin!', CANVAS_W / 2, 272);
         } else if (curStatus === 'paused') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 30px monospace';
@@ -1490,33 +1763,41 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         } else if (curStatus === 'stage-clear') {
           ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 28px monospace';
-          ctx.fillText(`STAGE ${s.stage} COMPLETE!`, CANVAS_W / 2, 152);
+          ctx.fillText(`STAGE ${s.stage} COMPLETE!`, CANVAS_W / 2, 148);
           ctx.fillStyle = '#f8fafc';
-          ctx.font = 'bold 13px monospace';
-          ctx.fillText('KEY TAKEAWAY UNLOCKED:', CANVAS_W / 2, 196);
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText('TAKEAWAY UNLOCKED:', CANVAS_W / 2, 192);
           ctx.fillStyle = '#fde047';
-          ctx.font = '13px monospace';
-          ctx.fillText(cfg.takeaway, CANVAS_W / 2, 224);
+          ctx.font = '12.5px monospace';
+          ctx.fillText(cfg.takeaway, CANVAS_W / 2, 220);
           ctx.fillStyle = '#38bdf8';
           ctx.font = '12px monospace';
-          ctx.fillText('Advancing to next stage...', CANVAS_W / 2, 268);
+          ctx.fillText(`Next up: ${STAGES[Math.min(STAGES.length - 1, s.stage)].label}...`, CANVAS_W / 2, 266);
+        } else if (curStatus === 'stage-failed') {
+          ctx.fillStyle = '#f87171';
+          ctx.font = 'bold 28px monospace';
+          ctx.fillText('KNOCKED OUT BY BOSS!', CANVAS_W / 2, 158);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '13px monospace';
+          ctx.fillText('Dodge red bolts with ←/→ (or A/D) and jump over ground waves with SPACE!', CANVAS_W / 2, 200);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 15px monospace';
+          ctx.fillText(`Press SPACE to retry Stage ${s.stage}`, CANVAS_W / 2, 254);
         } else if (curStatus === 'victory') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 28px monospace';
-          ctx.fillText('PRODUCTION BOSS DEFEATED!', CANVAS_W / 2, 118);
+          ctx.fillText('ALL 8 STAGES MASTERED!', CANVAS_W / 2, 114);
           ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText(`FINAL SCORE: ${Math.floor(s.score)}   ·   CLOUD SAVED: $${s.savedDollars}`, CANVAS_W / 2, 154);
-
+          ctx.fillText(`FINAL SCORE: ${Math.floor(s.score)}   ·   CLOUD SAVED: $${s.savedDollars}`, CANVAS_W / 2, 152);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '12px monospace';
-          ctx.fillText('✓ K8s Pods -> LLMs & steady apps   ·   Knative -> Idempotent bursts', CANVAS_W / 2, 194);
-          ctx.fillText('✓ Agent Substrate -> 95%-idle stateful AI agents ($0 idle, <500ms thaw)', CANVAS_W / 2, 218);
-          ctx.fillText('✓ gVisor (Security) · atenet-egress (Secrets) · WorkerPool (Scale)', CANVAS_W / 2, 242);
-
+          ctx.fillText('✓ [K] K8s Pods -> LLMs & steady apps · [L] Knative -> Idempotent', CANVAS_W / 2, 192);
+          ctx.fillText('✓ [J] Agent Substrate -> 95%-idle stateful AI agents', CANVAS_W / 2, 216);
+          ctx.fillText('✓ [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot', CANVAS_W / 2, 240);
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 15px monospace';
-          ctx.fillText('Press SPACE or click Rerun to play again!', CANVAS_W / 2, 290);
+          ctx.fillText('Press SPACE or click Rerun to play again!', CANVAS_W / 2, 288);
         }
       }
     };
@@ -1537,11 +1818,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
   const gkeRunning = labState?.jobs?.gke?.status === 'running';
   const gkeReady = Boolean(labState?.gke_ready);
-  const currentStageCfg = STAGE_CONFIG[stageNum - 1];
+  const currentCfg = STAGES[stageNum - 1];
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-rise"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-rise"
       role="dialog"
       aria-modal="true"
       aria-label="Agent Substrate Adventure Educational Game"
@@ -1563,30 +1844,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             <span className="font-display font-bold text-sm tracking-tight">
               Agent Substrate Adventure
             </span>
-
-            {/* Stage Selector Pills */}
-            <div className="hidden md:flex items-center gap-1 ml-2">
-              {STAGE_CONFIG.map(cfg => {
-                const active = stageNum === cfg.stage;
-                return (
-                  <button
-                    key={cfg.stage}
-                    type="button"
-                    onClick={() => startStage(cfg.stage, false, true)}
-                    className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer"
-                    style={{
-                      borderColor: active ? 'var(--accent)' : 'var(--hairline)',
-                      background: active
-                        ? 'color-mix(in srgb, var(--accent) 16%, var(--card))'
-                        : 'var(--card)',
-                      color: active ? 'var(--accent)' : 'var(--fg-muted)',
-                    }}
-                  >
-                    {cfg.short}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1670,6 +1927,66 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           </div>
         </div>
 
+        {/* Compact 8-Stage Switcher Bar (Road S1–S4 | Boss S5–S8) */}
+        <div
+          className="flex items-center justify-between gap-1.5 px-4 py-1.5 border-b overflow-x-auto scrollbar-none"
+          style={{ borderColor: 'var(--hairline)', background: 'var(--card)' }}
+        >
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted mr-1">
+              Road
+            </span>
+            {STAGES.slice(0, 4).map(cfg => {
+              const active = stageNum === cfg.stage;
+              return (
+                <button
+                  key={cfg.stage}
+                  type="button"
+                  onClick={() => startStage(cfg.stage, false, true)}
+                  title={cfg.title}
+                  className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  style={{
+                    borderColor: active ? 'var(--accent)' : 'var(--hairline)',
+                    background: active
+                      ? 'color-mix(in srgb, var(--accent) 16%, var(--card))'
+                      : 'var(--overlay)',
+                    color: active ? 'var(--accent)' : 'var(--fg-muted)',
+                  }}
+                >
+                  {cfg.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted mr-1">
+              Boss
+            </span>
+            {STAGES.slice(4).map(cfg => {
+              const active = stageNum === cfg.stage;
+              return (
+                <button
+                  key={cfg.stage}
+                  type="button"
+                  onClick={() => startStage(cfg.stage, false, true)}
+                  title={cfg.title}
+                  className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  style={{
+                    borderColor: active ? '#f87171' : 'var(--hairline)',
+                    background: active
+                      ? 'color-mix(in srgb, #ef4444 15%, var(--card))'
+                      : 'var(--overlay)',
+                    color: active ? '#ef4444' : 'var(--fg-muted)',
+                  }}
+                >
+                  {cfg.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Game Canvas */}
         <div className="bg-slate-950 flex justify-center">
           <canvas
@@ -1679,9 +1996,10 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             onClick={() => {
               if (statusRef.current === 'ready') startStage(1, true, true);
               else if (statusRef.current === 'stage-intro') syncStatus('playing');
+              else if (statusRef.current === 'stage-failed') startStage(simRef.current.stage, false, false);
               else if (statusRef.current === 'victory') resetGame(false);
             }}
-            className="w-full h-auto max-h-[60vh] block cursor-pointer select-none"
+            className="w-full h-auto max-h-[58vh] block cursor-pointer select-none"
             style={{ imageRendering: 'pixelated' }}
           />
         </div>
@@ -1709,15 +2027,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           <span className="truncate">{tipText}</span>
         </div>
 
-        {/* Dynamic Tool Action Bar (adapts per stage: [K] -> [K][L] -> [K][L][J] -> Boss [1][2][3][4]!) */}
+        {/* Dynamic Tool Action Bar */}
         <div
           className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t select-none"
           style={{ borderColor: 'var(--hairline)', background: 'var(--overlay)' }}
         >
-          {stageNum < 4 ? (
+          {currentCfg.mode === 'road' && currentCfg.roadTools ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                {currentStageCfg.tools.map(tk => {
+                {currentCfg.roadTools.map(tk => {
                   const meta = ROAD_TOOL_META[tk];
                   return (
                     <button
@@ -1742,28 +2060,85 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
                 })}
               </div>
               <span className="font-mono text-[11px] text-fg-muted">
-                Keys: <strong className="text-fg">{currentStageCfg.tools.join(' / ')}</strong> · ←/→ Steer · P Pause
+                Keys: <strong className="text-fg">{currentCfg.roadTools.join(' / ')}</strong> · ←/→ Steer · P Pause
               </span>
             </>
           ) : (
-            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {BOSS_TOOLS.map(bt => (
+            <div className="w-full flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(currentCfg.bossTools ?? []).map(tk => {
+                  const meta = BOSS_TOOL_META[tk];
+                  return (
+                    <button
+                      key={tk}
+                      type="button"
+                      onClick={() => throwBossTool(tk)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold bg-card hover:scale-[1.02] active:scale-95 transition-all cursor-pointer shadow-xs"
+                      style={{ borderColor: meta.color }}
+                    >
+                      <kbd
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold text-slate-950"
+                        style={{ background: meta.color }}
+                      >
+                        {tk}
+                      </kbd>
+                      <span className="text-fg">{meta.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Dodge controls for Boss Stages */}
+              <div className="flex items-center gap-1">
                 <button
-                  key={bt.key}
                   type="button"
-                  onClick={() => throwBossTool(bt.key)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold bg-card hover:scale-[1.02] active:scale-95 transition-all cursor-pointer shadow-xs"
-                  style={{ borderColor: bt.color }}
+                  onPointerDown={() => {
+                    keysRef.current.left = true;
+                  }}
+                  onPointerUp={() => {
+                    keysRef.current.left = false;
+                  }}
+                  onPointerLeave={() => {
+                    keysRef.current.left = false;
+                  }}
+                  className="rounded-lg border px-2.5 py-1 font-mono text-xs font-bold text-fg bg-card hover:bg-hairline active:scale-95 cursor-pointer"
+                  style={{ borderColor: 'var(--hairline-strong)' }}
+                  title="Dodge Left (← / A)"
                 >
-                  <kbd
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold text-slate-950"
-                    style={{ background: bt.color }}
-                  >
-                    {bt.key}
-                  </kbd>
-                  <span className="text-fg truncate">{bt.name}</span>
+                  ◀
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onPointerDown={() => {
+                    if (simRef.current.jumpZ <= 0.05) {
+                      simRef.current.jumpVz = 2.75;
+                      sfxRef.current.jump();
+                    }
+                  }}
+                  className="rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold text-fg bg-card hover:bg-hairline active:scale-95 cursor-pointer"
+                  style={{ borderColor: 'var(--hairline-strong)' }}
+                  title="Jump over waves (Space)"
+                >
+                  JUMP
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={() => {
+                    keysRef.current.right = true;
+                  }}
+                  onPointerUp={() => {
+                    keysRef.current.right = false;
+                  }}
+                  onPointerLeave={() => {
+                    keysRef.current.right = false;
+                  }}
+                  className="rounded-lg border px-2.5 py-1 font-mono text-xs font-bold text-fg bg-card hover:bg-hairline active:scale-95 cursor-pointer"
+                  style={{ borderColor: 'var(--hairline-strong)' }}
+                  title="Dodge Right (→ / D)"
+                >
+                  ▶
+                </button>
+              </div>
             </div>
           )}
         </div>
