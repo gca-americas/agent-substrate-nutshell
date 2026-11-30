@@ -30,8 +30,8 @@ type GameStatus =
   | 'stage-failed'
   | 'victory';
 
-type RoadTool = 'K' | 'L' | 'J';
-type BossTool = 'L' | 'K' | 'J' | 'H';
+type RoadTool = 'Z' | 'X' | 'C';
+type BossTool = 'Z' | 'X' | 'C' | 'V';
 
 interface StageDef {
   stage: number;
@@ -136,8 +136,8 @@ const STAGES: StageDef[] = [
     title: 'STAGE 1 · HOST ON KUBERNETES',
     goalCount: 5,
     speed: 0.38,
-    roadTools: ['K'],
-    brief: 'Host steady apps & LLMs on Kubernetes. Press [K] to jump over each PC & grab $!',
+    roadTools: ['Z'],
+    brief: 'Host steady apps & LLMs on Kubernetes. Press [Z] to jump over each PC & grab $!',
     takeaway: 'Kubernetes Pods & Deployments excel at steady web APIs and LLM serving.',
   },
   {
@@ -148,8 +148,8 @@ const STAGES: StageDef[] = [
     title: 'STAGE 2 · LONG-RUNNING VS. IDEMPOTENT',
     goalCount: 6,
     speed: 0.42,
-    roadTools: ['K', 'L'],
-    brief: '[K] K8s Pod (long-running / LLM)  ·  [L] Knative (idempotent scale-to-zero)!',
+    roadTools: ['Z', 'X'],
+    brief: '[Z] K8s Pod (long-running / LLM)  ·  [X] Knative (idempotent scale-to-zero)!',
     takeaway: 'Knative scales idempotent bursts to $0 while K8s Pods keep steady workloads running.',
   },
   {
@@ -160,8 +160,8 @@ const STAGES: StageDef[] = [
     title: 'STAGE 3 · HOSTING STATEFUL AI AGENTS',
     goalCount: 7,
     speed: 0.46,
-    roadTools: ['K', 'L', 'J'],
-    brief: '[K] LLM / App  ·  [L] Idempotent  ·  [J] Stateful AI Agent (Agent Substrate)!',
+    roadTools: ['Z', 'X', 'C'],
+    brief: '[Z] LLM / App  ·  [X] Idempotent  ·  [C] Stateful AI Agent (Agent Substrate)!',
     takeaway: 'AI agents hold RAM + files yet sit 95% idle — Agent Substrate freezes them to GCS ($0) and thaws in <500ms.',
   },
   {
@@ -173,8 +173,8 @@ const STAGES: StageDef[] = [
     goalCount: 999,
     timedSec: 90,
     speed: 0.58,
-    roadTools: ['K', 'L', 'J'],
-    brief: 'Faster road for 90 seconds! Classify LLMs [K], Idempotent [L], and AI Agents [J]!',
+    roadTools: ['Z', 'X', 'C'],
+    brief: 'Faster road for 90 seconds! Classify LLMs [Z], Idempotent [X], and AI Agents [C]!',
     takeaway: 'You routed 90 seconds of mixed cloud traffic! Next up: Production Boss Battles!',
   },
   {
@@ -185,10 +185,10 @@ const STAGES: StageDef[] = [
     title: 'STAGE 5 · BOSS 1 — UNTRUSTED CODE',
     goalCount: 4,
     speed: 0,
-    bossTools: ['L'],
+    bossTools: ['Z'],
     bossFireInterval: 2.35,
     bossSpread: 1,
-    brief: 'Dodge Boss attacks (←/→ or A/D, Space jump) and throw [L] gVisor rocks at security threats!',
+    brief: 'Dodge Boss attacks (←/→ arrows, Space jump) and throw [Z] gVisor rocks at security threats!',
     takeaway: 'gVisor traps untrusted Python & bash syscalls in user space, protecting the host kernel.',
   },
   {
@@ -199,10 +199,10 @@ const STAGES: StageDef[] = [
     title: 'STAGE 6 · BOSS 2 — ZERO-SECRETS EGRESS',
     goalCount: 5,
     speed: 0,
-    bossTools: ['L', 'K'],
+    bossTools: ['Z', 'X'],
     bossFireInterval: 2.05,
     bossSpread: 1,
-    brief: 'Dodge Boss bolts! Throw [L] gVisor (Security) or [K] atenet-egress (Secure Data / Secrets)!',
+    brief: 'Dodge Boss bolts! Throw [Z] gVisor (Security) or [X] atenet-egress (Secure Data / Secrets)!',
     takeaway: 'atenet-egress blocks the metadata server and injects fresh Workload Identity tokens outside gVisor.',
   },
   {
@@ -213,10 +213,10 @@ const STAGES: StageDef[] = [
     title: 'STAGE 7 · BOSS 3 — WORKERPOOL SCALE',
     goalCount: 6,
     speed: 0,
-    bossTools: ['L', 'K', 'J'],
+    bossTools: ['Z', 'X', 'C'],
     bossFireInterval: 1.85,
     bossSpread: 2,
-    brief: 'Dodge double bolts! [L] gVisor · [K] atenet-egress · [J] WorkerPool (Lots of Agents)!',
+    brief: 'Dodge double bolts! [Z] gVisor · [X] atenet-egress · [C] WorkerPool (Lots of Agents)!',
     takeaway: 'WorkerPool multiplexes thousands of agent Actors across warm Pods with zero etcd churn.',
   },
   {
@@ -227,10 +227,10 @@ const STAGES: StageDef[] = [
     title: 'STAGE 8 · BOSS 4 — FULL AGENT SUBSTRATE',
     goalCount: 8,
     speed: 0,
-    bossTools: ['L', 'K', 'J', 'H'],
+    bossTools: ['Z', 'X', 'C', 'V'],
     bossFireInterval: 1.6,
     bossSpread: 2,
-    brief: 'Dodge bolts & waves! [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot!',
+    brief: 'Dodge bolts & waves! [Z] gVisor · [X] atenet-egress · [C] WorkerPool · [V] GCS Snapshot!',
     takeaway: 'gVisor + atenet-egress + WorkerPool + GCS Snapshots power stateful AI agents on GKE.',
   },
   {
@@ -242,125 +242,125 @@ const STAGES: StageDef[] = [
     goalCount: 999,
     timedSec: 90,
     speed: 0,
-    bossTools: ['L', 'K', 'J', 'H'],
+    bossTools: ['Z', 'X', 'C', 'V'],
     bossFireInterval: 1.25,
     bossSpread: 2,
-    brief: 'Faster Boss for 90 seconds! Dodge bolts & waves while firing [L][K][J][H]!',
+    brief: 'Faster Boss for 90 seconds! Dodge bolts & waves while firing [Z][X][C][V]!',
     takeaway: 'Champion! You survived 90s of Overdrive Chaos Boss and mastered every Agent Substrate pillar!',
   },
 ];
 
 const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
-  K: [
+  Z: [
     {
       label: 'HOST LLM',
-      answer: 'K',
+      answer: 'Z',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Pod + Inference Gateway serves LLMs reliably!',
-      wrongHint: 'LLMs & steady apps belong on [K] K8s Pod!',
+      wrongHint: 'LLMs & steady apps belong on [Z] K8s Pod!',
     },
     {
       label: 'LONG-RUNNING APP',
-      answer: 'K',
+      answer: 'Z',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Deployment keeps long-running apps steady!',
-      wrongHint: 'Long-running apps need [K] K8s Pod!',
+      wrongHint: 'Long-running apps need [Z] K8s Pod!',
     },
     {
       label: 'STATELESS API',
-      answer: 'K',
+      answer: 'Z',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Deployment scales stateless APIs cleanly!',
-      wrongHint: 'Use [K] K8s Pod for steady stateless APIs!',
+      wrongHint: 'Use [Z] K8s Pod for steady stateless APIs!',
     },
   ],
-  L: [
+  X: [
     {
       label: 'IDEMPOTENT APP',
-      answer: 'L',
+      answer: 'X',
       badgeColor: '#fbbf24',
       successTip: '✓ Knative scales stateless idempotent apps to $0!',
-      wrongHint: 'Idempotent bursty jobs fit [L] Knative!',
+      wrongHint: 'Idempotent bursty jobs fit [X] Knative!',
     },
     {
       label: 'EVENT WEBHOOK',
-      answer: 'L',
+      answer: 'X',
       badgeColor: '#fbbf24',
       successTip: '✓ Knative handles stateless event bursts at $0 idle!',
-      wrongHint: 'Stateless webhooks belong on [L] Knative!',
+      wrongHint: 'Stateless webhooks belong on [X] Knative!',
     },
   ],
-  J: [
+  C: [
     {
       label: 'AI AGENT (95% IDLE)',
-      answer: 'J',
+      answer: 'C',
       badgeColor: '#34d399',
       successTip: '✓ Agent Substrate snapshots RAM + disk to GCS ($0 idle)!',
-      wrongHint: 'Stateful AI agents need [J] Agent Substrate!',
+      wrongHint: 'Stateful AI agents need [C] Agent Substrate!',
     },
     {
       label: 'ALICE · ADK AGENT',
-      answer: 'J',
+      answer: 'C',
       badgeColor: '#34d399',
       successTip: '✓ Substrate preserves InMemorySessionService across thaw!',
-      wrongHint: 'Knative wipes RAM & Pods waste it — use [J] Substrate!',
+      wrongHint: 'Knative wipes RAM & Pods waste it — use [C] Substrate!',
     },
     {
       label: 'BOB · CODE AGENT',
-      answer: 'J',
+      answer: 'C',
       badgeColor: '#34d399',
       successTip: '✓ Substrate sandboxes Bob in gVisor on a shared warm Pod!',
-      wrongHint: 'Untrusted coding agents need [J] Agent Substrate!',
+      wrongHint: 'Untrusted coding agents need [C] Agent Substrate!',
     },
   ],
 };
 
 const ROAD_TOOL_META: Record<RoadTool, { name: string; desc: string; color: string }> = {
-  K: { name: 'K8s Pod', desc: 'LLM / Steady', color: '#38bdf8' },
-  L: { name: 'Knative', desc: 'Idempotent', color: '#fbbf24' },
-  J: { name: 'Substrate', desc: 'AI Agent', color: '#34d399' },
+  Z: { name: 'K8s Pod', desc: 'LLM / Steady', color: '#38bdf8' },
+  X: { name: 'Knative', desc: 'Idempotent', color: '#fbbf24' },
+  C: { name: 'Substrate', desc: 'AI Agent', color: '#34d399' },
 };
 
 const BOSS_PROBLEMS: Record<BossTool, BossProblem> = {
-  L: {
+  Z: {
     title: 'UNTRUSTED CODE / SECURITY!',
     desc: 'Agent runs arbitrary Python & bash syscalls!',
-    answer: 'L',
+    answer: 'Z',
     color: '#f87171',
     successTip: '✓ DIRECT HIT! gVisor traps untrusted syscalls in user space!',
-    wrongHint: 'Shielded! Security / untrusted code needs [L] gVisor!',
+    wrongHint: 'Shielded! Security / untrusted code needs [Z] gVisor!',
   },
-  K: {
+  X: {
     title: 'STORE SECURE DATA / SECRETS!',
     desc: 'Keep GCP credentials completely out of sandboxes!',
-    answer: 'K',
+    answer: 'X',
     color: '#c084fc',
     successTip: '✓ DIRECT HIT! atenet-egress injects OAuth outside gVisor!',
-    wrongHint: 'Shielded! Securing credentials needs [K] atenet-egress!',
+    wrongHint: 'Shielded! Securing credentials needs [X] atenet-egress!',
   },
-  J: {
+  C: {
     title: 'LOTS OF AGENTS AT SCALE!',
     desc: '1,000s of users sharing warm Pods without etcd churn!',
-    answer: 'J',
+    answer: 'C',
     color: '#38bdf8',
     successTip: '✓ DIRECT HIT! WorkerPool multiplexes many Actors on warm Pods!',
-    wrongHint: 'Shielded! Scaling many agents needs [J] WorkerPool!',
+    wrongHint: 'Shielded! Scaling many agents needs [C] WorkerPool!',
   },
-  H: {
+  V: {
     title: '95% IDLE RAM COST!',
     desc: 'Freeze agent RAM + /workspace at $0 compute!',
-    answer: 'H',
+    answer: 'V',
     color: '#4ade80',
     successTip: '✓ DIRECT HIT! GCS Snapshots freeze RAM & disk at $0 idle!',
-    wrongHint: 'Shielded! Freezing idle RAM + disk needs [H] GCS Snapshot!',
+    wrongHint: 'Shielded! Freezing idle RAM + disk needs [V] GCS Snapshot!',
   },
 };
 
 const BOSS_TOOL_META: Record<BossTool, { name: string; tag: string; color: string }> = {
-  L: { name: 'gVisor', tag: 'Security', color: '#f87171' },
-  K: { name: 'atenet-egress', tag: 'Secure Data', color: '#c084fc' },
-  J: { name: 'WorkerPool', tag: 'Lots of Agents', color: '#38bdf8' },
-  H: { name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
+  Z: { name: 'gVisor', tag: 'Security', color: '#f87171' },
+  X: { name: 'atenet-egress', tag: 'Secure Data', color: '#c084fc' },
+  C: { name: 'WorkerPool', tag: 'Lots of Agents', color: '#38bdf8' },
+  V: { name: 'GCS Snapshot', tag: '$0 Idle RAM', color: '#4ade80' },
 };
 
 class RetroSfx {
@@ -552,7 +552,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
     bossShieldFlash: 0,
     bossTelegraph: 0,
     bossAttackTimer: 1.8,
-    bossProblem: BOSS_PROBLEMS.L,
+    bossProblem: BOSS_PROBLEMS.Z,
     bossQueue: [] as BossTool[],
     rocks: [] as PlayerRock[],
     attacks: [] as BossAttack[],
@@ -709,8 +709,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         target.moneyCollected = true;
         target.moneyPop = 1;
         s.solvedInStage += 1;
-        const pts = tool === 'J' ? 250 : tool === 'L' ? 150 : 100;
-        const dollars = tool === 'J' ? 200 : 100;
+        const pts = tool === 'C' ? 250 : tool === 'X' ? 150 : 100;
+        const dollars = tool === 'C' ? 200 : 100;
         s.score += pts;
         s.savedDollars += dollars;
         sfxRef.current.money();
@@ -873,13 +873,13 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       const up = e.key.toUpperCase();
       const cfg = STAGES[simRef.current.stage - 1];
       if (cfg.mode === 'road') {
-        if (up === 'K' || up === 'L' || up === 'J') {
+        if (up === 'Z' || up === 'X' || up === 'C') {
           e.preventDefault();
           triggerRoadTool(up as RoadTool);
         }
       } else {
-        // Boss stages S5–S8: L (gVisor), K (atenet-egress), J (WorkerPool), H (GCS Snapshot)
-        if (up === 'L' || up === 'K' || up === 'J' || up === 'H') {
+        // Boss stages S5–S9: Z (gVisor), X (atenet-egress), C (WorkerPool), V (GCS Snapshot)
+        if (up === 'Z' || up === 'X' || up === 'C' || up === 'V') {
           e.preventDefault();
           throwBossTool(up as BossTool);
         }
@@ -1843,9 +1843,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 12px monospace';
-          ctx.fillText('S1–S4: Road ([K] K8s · [L] Knative · [J] Substrate · S4 90s Dash)', CANVAS_W / 2, 190);
+          ctx.fillText('S1–S4: Road ([Z] K8s · [X] Knative · [C] Substrate · S4 90s Dash)', CANVAS_W / 2, 190);
           ctx.fillStyle = '#f87171';
-          ctx.fillText('S5–S8: Boss Battles! Dodge attacks & throw [L][K][J][H]!', CANVAS_W / 2, 214);
+          ctx.fillText('S5–S8: Boss Battles! Dodge attacks & throw [Z][X][C][V]!', CANVAS_W / 2, 214);
           ctx.fillStyle = '#fb923c';
           ctx.fillText('S9: 90s Overdrive Boss Survival (faster attacks + all 4 tools!)', CANVAS_W / 2, 238);
 
@@ -1864,7 +1864,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             ctx.fillStyle = '#fb923c';
             ctx.font = 'bold 13px monospace';
             ctx.fillText(
-              'Survive 90 seconds of faster Boss bolts & waves while landing [L][K][J][H] hits!',
+              'Survive 90 seconds of faster Boss bolts & waves while landing [Z][X][C][V] hits!',
               CANVAS_W / 2,
               218
             );
@@ -1934,9 +1934,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fillText(`FINAL SCORE: ${Math.floor(s.score)}   ·   CLOUD SAVED: $${s.savedDollars}`, CANVAS_W / 2, 152);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '12px monospace';
-          ctx.fillText('✓ [K] K8s Pods -> LLMs & steady apps · [L] Knative -> Idempotent', CANVAS_W / 2, 192);
-          ctx.fillText('✓ [J] Agent Substrate -> 95%-idle stateful AI agents', CANVAS_W / 2, 216);
-          ctx.fillText('✓ [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot', CANVAS_W / 2, 240);
+          ctx.fillText('✓ [Z] K8s Pods -> LLMs & steady apps · [X] Knative -> Idempotent', CANVAS_W / 2, 192);
+          ctx.fillText('✓ [C] Agent Substrate -> 95%-idle stateful AI agents', CANVAS_W / 2, 216);
+          ctx.fillText('✓ [Z] gVisor · [X] atenet-egress · [C] WorkerPool · [V] GCS Snapshot', CANVAS_W / 2, 240);
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 14px monospace';
           ctx.fillText('Pick any unlocked stage above to replay, or press SPACE!', CANVAS_W / 2, 288);
