@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Gamepad2,
   Loader2,
+  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -123,6 +125,7 @@ const CANVAS_H = 390;
 const HORIZON_Y = 126;
 const PLAYER_Y = 336;
 const HIGH_SCORE_KEY = 'agent_substrate_academy_best_v3';
+const PROGRESS_KEY = 'agent_substrate_academy_progress_v1';
 
 const STAGES: StageDef[] = [
   {
@@ -454,6 +457,42 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
   const statusRef = useRef<GameStatus>('ready');
   const [muted, setMuted] = useState(false);
   const [stageNum, setStageNum] = useState(1);
+  const [progress, setProgress] = useState<{ maxUnlocked: number; cleared: number[] }>(() => {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.maxUnlocked === 'number' && Array.isArray(parsed?.cleared)) {
+          return {
+            maxUnlocked: Math.max(1, Math.min(STAGES.length, parsed.maxUnlocked)),
+            cleared: parsed.cleared.filter((n: unknown) => typeof n === 'number'),
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return { maxUnlocked: 1, cleared: [] };
+  });
+  const maxUnlockedRef = useRef(progress.maxUnlocked);
+  maxUnlockedRef.current = progress.maxUnlocked;
+
+  const markStagePassed = useCallback((passedStage: number) => {
+    setProgress(prev => {
+      const cleared = prev.cleared.includes(passedStage)
+        ? prev.cleared
+        : [...prev.cleared, passedStage].sort((a, b) => a - b);
+      const maxUnlocked = Math.min(STAGES.length, Math.max(prev.maxUnlocked, passedStage + 1));
+      const next = { maxUnlocked, cleared };
+      maxUnlockedRef.current = maxUnlocked;
+      try {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
   const [tipText, setTipText] = useState(
     '9-stage campaign: Road S1–S4 (with 90s Dash), then Boss Battles S5–S9 (with 90s Overdrive Boss)!'
   );
@@ -682,6 +721,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         syncHudNow();
 
         if (!cfg.timedSec && s.solvedInStage >= s.stageGoal) {
+          markStagePassed(s.stage);
           s.stageClearTimer = 2.5;
           sfxRef.current.stageClear();
           setTipText(`Stage ${s.stage} Clear! ${cfg.takeaway}`);
@@ -697,7 +737,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         setTipTone('warn');
       }
     },
-    [addPopup, spawnBurst, syncHudNow, syncStatus]
+    [addPopup, markStagePassed, spawnBurst, syncHudNow, syncStatus]
   );
 
   const throwBossTool = useCallback(
@@ -779,7 +819,11 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       }
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        resetGame(true);
+        if (statusRef.current === 'victory') {
+          startStage(1, true, true);
+        } else {
+          startStage(simRef.current.stage, false, false);
+        }
         return;
       }
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
@@ -945,8 +989,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             s.timeLeft = 0;
             s.attacks = [];
             s.score += 1800;
+            markStagePassed(s.stage);
             sfxRef.current.victory();
-            setTipText('ALL 9 STAGES MASTERED! You survived the 90s Overdrive Boss!');
+            setTipText('ALL 9 STAGES MASTERED! Pick any stage above to replay!');
             setTipTone('good');
             syncHudNow();
             syncStatus('victory');
@@ -1081,11 +1126,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
               if (!cfg.timedSec && s.bossHp <= 0) {
                 s.attacks = [];
+                markStagePassed(s.stage);
                 if (s.stage === STAGES.length) {
                   sfxRef.current.victory();
                   s.score += 1500;
                   syncHudNow();
-                  setTipText('ALL 9 STAGES MASTERED! You mastered Agent Substrate on GKE!');
+                  setTipText('ALL 9 STAGES MASTERED! Pick any stage above to replay!');
                   syncStatus('victory');
                 } else {
                   s.stageClearTimer = 2.5;
@@ -1118,6 +1164,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         s.speed = cfg.speed + elapsedFrac * 0.1;
         if (s.timeLeft <= 0) {
           s.timeLeft = 0;
+          markStagePassed(s.stage);
           s.stageClearTimer = 2.6;
           s.score += 800;
           sfxRef.current.stageClear();
@@ -1868,8 +1915,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fillText('✓ [J] Agent Substrate -> 95%-idle stateful AI agents', CANVAS_W / 2, 216);
           ctx.fillText('✓ [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot', CANVAS_W / 2, 240);
           ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 15px monospace';
-          ctx.fillText('Press SPACE or click Rerun to play again!', CANVAS_W / 2, 288);
+          ctx.font = 'bold 14px monospace';
+          ctx.fillText('Pick any unlocked stage above to replay, or press SPACE!', CANVAS_W / 2, 288);
         }
       }
     };
@@ -1884,7 +1931,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, addPopup, nextBossProblem, spawnBurst, startStage, syncHudNow, syncStatus]);
+  }, [open, addPopup, markStagePassed, nextBossProblem, spawnBurst, startStage, syncHudNow, syncStatus]);
 
   if (!open) return null;
 
@@ -1967,13 +2014,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
             <button
               type="button"
-              onClick={() => resetGame(false)}
+              onClick={() =>
+                status === 'victory' ? startStage(1, true, true) : startStage(stageNum, false, false)
+              }
               className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-card transition-colors cursor-pointer"
               style={{ borderColor: 'var(--hairline)' }}
-              title="Rerun from Stage 1 (R)"
+              title="Replay current stage (R)"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Rerun</span>
+              <span>Replay</span>
             </button>
 
             <button
@@ -1999,7 +2048,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           </div>
         </div>
 
-        {/* Compact 8-Stage Switcher Bar (Road S1–S4 | Boss S5–S8) */}
+        {/* 9-Stage Unlock & Replay Switcher Bar (Road S1–S4 | Boss S5–S9) */}
         <div
           className="flex items-center justify-between gap-1.5 px-4 py-1.5 border-b overflow-x-auto scrollbar-none"
           style={{ borderColor: 'var(--hairline)', background: 'var(--card)' }}
@@ -2010,22 +2059,42 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             </span>
             {STAGES.slice(0, 4).map(cfg => {
               const active = stageNum === cfg.stage;
+              const unlocked = cfg.stage <= progress.maxUnlocked;
+              const cleared = progress.cleared.includes(cfg.stage);
               return (
                 <button
                   key={cfg.stage}
                   type="button"
-                  onClick={() => startStage(cfg.stage, false, true)}
-                  title={cfg.title}
-                  className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  disabled={!unlocked}
+                  onClick={() => unlocked && startStage(cfg.stage, false, true)}
+                  title={
+                    unlocked
+                      ? cleared
+                        ? `Replay ${cfg.title}`
+                        : cfg.title
+                      : `Pass Stage ${cfg.stage - 1} to unlock ${cfg.label}`
+                  }
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors ${
+                    unlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-45'
+                  }`}
                   style={{
-                    borderColor: active ? 'var(--accent)' : 'var(--hairline)',
+                    borderColor: active
+                      ? 'var(--accent)'
+                      : cleared
+                        ? 'color-mix(in srgb, var(--green) 50%, var(--hairline))'
+                        : 'var(--hairline)',
                     background: active
                       ? 'color-mix(in srgb, var(--accent) 16%, var(--card))'
                       : 'var(--overlay)',
-                    color: active ? 'var(--accent)' : 'var(--fg-muted)',
+                    color: active ? 'var(--accent)' : cleared ? 'var(--green)' : 'var(--fg-muted)',
                   }}
                 >
-                  {cfg.label}
+                  {!unlocked ? (
+                    <Lock className="w-2.5 h-2.5 shrink-0" />
+                  ) : cleared ? (
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                  ) : null}
+                  <span>{cfg.label}</span>
                 </button>
               );
             })}
@@ -2037,22 +2106,42 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             </span>
             {STAGES.slice(4).map(cfg => {
               const active = stageNum === cfg.stage;
+              const unlocked = cfg.stage <= progress.maxUnlocked;
+              const cleared = progress.cleared.includes(cfg.stage);
               return (
                 <button
                   key={cfg.stage}
                   type="button"
-                  onClick={() => startStage(cfg.stage, false, true)}
-                  title={cfg.title}
-                  className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                  disabled={!unlocked}
+                  onClick={() => unlocked && startStage(cfg.stage, false, true)}
+                  title={
+                    unlocked
+                      ? cleared
+                        ? `Replay ${cfg.title}`
+                        : cfg.title
+                      : `Pass Stage ${cfg.stage - 1} to unlock ${cfg.label}`
+                  }
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition-colors ${
+                    unlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-45'
+                  }`}
                   style={{
-                    borderColor: active ? '#f87171' : 'var(--hairline)',
+                    borderColor: active
+                      ? '#f87171'
+                      : cleared
+                        ? 'color-mix(in srgb, var(--green) 50%, var(--hairline))'
+                        : 'var(--hairline)',
                     background: active
                       ? 'color-mix(in srgb, #ef4444 15%, var(--card))'
                       : 'var(--overlay)',
-                    color: active ? '#ef4444' : 'var(--fg-muted)',
+                    color: active ? '#ef4444' : cleared ? 'var(--green)' : 'var(--fg-muted)',
                   }}
                 >
-                  {cfg.label}
+                  {!unlocked ? (
+                    <Lock className="w-2.5 h-2.5 shrink-0" />
+                  ) : cleared ? (
+                    <Check className="w-2.5 h-2.5 shrink-0" />
+                  ) : null}
+                  <span>{cfg.label}</span>
                 </button>
               );
             })}
