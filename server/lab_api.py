@@ -895,13 +895,19 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                 )
                 if chk.returncode != 0:
                     raise HTTPException(status_code=400, detail=f"Container '{cname}' is not running — run step 2 (docker run) first.")
-                c_proc = subprocess.run(
-                    ["curl", "-sS", "-X", "POST", f"http://127.0.0.1:{port}/", "-d", json.dumps({"prompt": prompt})],
-                    capture_output=True,
-                    text=True,
-                    timeout=180,
-                    check=False,
-                )
+                try:
+                    c_proc = subprocess.run(
+                        ["curl", "-sS", "-X", "POST", f"http://127.0.0.1:{port}/", "-d", json.dumps({"prompt": prompt})],
+                        capture_output=True,
+                        text=True,
+                        timeout=240,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    raise HTTPException(
+                        status_code=504,
+                        detail=f"Request to {cname} timed out after 240s — please click the button again to retry.",
+                    )
                 terminal = (
                     f"$ curl -sS -X POST http://127.0.0.1:{port}/ -d '{json.dumps({'prompt': prompt})}'\n"
                     f"{c_proc.stdout.strip() or c_proc.stderr.strip()}"
@@ -1628,6 +1634,22 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
             if not live:
                 time.sleep(0.75)
 
+            def _post_actor(actor_port: int, prompt_text: str, timeout_s: int) -> subprocess.CompletedProcess:
+                try:
+                    return subprocess.run(
+                        ["curl", "-sS", "-X", "POST", f"http://127.0.0.1:{actor_port}/", "-d", json.dumps({"prompt": prompt_text})],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=timeout_s,
+                        check=False,
+                    )
+                except subprocess.TimeoutExpired:
+                    raise HTTPException(
+                        status_code=504,
+                        detail=f"Actor request on :{actor_port} timed out after {timeout_s}s — please retry.",
+                    )
+
             if act == "alice-turn-1":
                 prompt = "Recall my Acme FinTech memories from Gemini Platform Memory Bank and save concise architecture notes to 1-research-notes.md."
                 if live:
@@ -1635,14 +1657,7 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                         _suspend_actor_idempotent("bob-antigravity", env)
                         state["bob_state"] = "ACTOR_STATE_SUSPENDED"
                     t0 = time.time()
-                    p = subprocess.run(
-                        ["curl", "-sS", "-X", "POST", "http://127.0.0.1:9001/", "-d", json.dumps({"prompt": prompt})],
-                        env=env,
-                        capture_output=True,
-                        text=True,
-                        timeout=60,
-                        check=False,
-                    )
+                    p = _post_actor(9001, prompt, 120)
                     elapsed = round((time.time() - t0) * 1000)
                     payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout, "stderr": p.stderr}
                     state["alice_turns"] = payload.get("turns_in_live_ram", 1)
@@ -1679,15 +1694,8 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                     if state["pod_owner"] == "bob":
                         _suspend_actor_idempotent("bob-antigravity", env)
                         state["bob_state"] = "ACTOR_STATE_SUSPENDED"
-                    p = subprocess.run(
-                        ["curl", "-sS", "-X", "POST", "http://127.0.0.1:9001/", "-d", json.dumps({"prompt": prompt})],
-                        env=env,
-                        capture_output=True,
-                        text=True,
-                        timeout=60,
-                        check=False,
-                    )
-                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout}
+                    p = _post_actor(9001, prompt, 120)
+                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout, "stderr": p.stderr}
                     state["alice_turns"] = payload.get("turns_in_live_ram", 2)
                     state["alice_artifacts"] = payload.get(
                         "local_artifacts_on_disk_bytes",
@@ -1740,15 +1748,8 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                         _suspend_actor_idempotent("alice-research-adk", env)
                         state["alice_state"] = "ACTOR_STATE_SUSPENDED"
                         state["alice_snapshot_gcs"] = True
-                    p = subprocess.run(
-                        ["curl", "-sS", "-X", "POST", "http://127.0.0.1:9002/", "-d", json.dumps({"prompt": prompt})],
-                        env=env,
-                        capture_output=True,
-                        text=True,
-                        timeout=190,
-                        check=False,
-                    )
-                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout}
+                    p = _post_actor(9002, prompt, 240)
+                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout, "stderr": p.stderr}
                     state["bob_turns"] = payload.get("turns_in_live_ram", 1)
                     state["bob_repo_files"] = payload.get("repo_files", ["auth.py", "fix.patch", "test_auth.py"])
                 else:
@@ -1802,15 +1803,8 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                         _suspend_actor_idempotent("bob-antigravity", env)
                         state["bob_state"] = "ACTOR_STATE_SUSPENDED"
                         state["bob_snapshot_gcs"] = True
-                    p = subprocess.run(
-                        ["curl", "-sS", "-X", "POST", "http://127.0.0.1:9001/", "-d", json.dumps({"prompt": prompt})],
-                        env=env,
-                        capture_output=True,
-                        text=True,
-                        timeout=60,
-                        check=False,
-                    )
-                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout}
+                    p = _post_actor(9001, prompt, 120)
+                    payload = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {"raw": p.stdout, "stderr": p.stderr}
                     state["alice_turns"] = payload.get("turns_in_live_ram", 3)
                     state["alice_artifacts"] = payload.get(
                         "local_artifacts_on_disk_bytes",

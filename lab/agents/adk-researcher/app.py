@@ -131,8 +131,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with LOOP_LOCK:
             ram_tracker["turns_in_live_ram"] += 1
             try:
-                answer = LOOP.run_until_complete(run_turn(prompt))
+                answer = LOOP.run_until_complete(asyncio.wait_for(run_turn(prompt), timeout=90.0))
                 self._reply(answer)
+            except asyncio.TimeoutError:
+                ram_tracker["turns_in_live_ram"] -= 1
+                self._reply("ERROR: Gemini request timed out after 90s; please retry.", status=504)
             except Exception as exc:
                 self._reply(f"ERROR: {exc}\n{traceback.format_exc()}", status=500)
 

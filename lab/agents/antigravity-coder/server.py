@@ -152,15 +152,21 @@ def invoke_agy(prompt: str) -> dict:
         env["GCE_METADATA_HOST"] = f"{META_ADDR[0]}:{META_ADDR[1]}"
         env["SSL_CERT_FILE"] = TRUST_BUNDLE
 
-    proc = subprocess.run(
-        cmd,
-        cwd=REPO_DIR,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=180,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=REPO_DIR,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=210,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "status": "TIMEOUT",
+            "error": "agy timed out after 210s waiting for model/tool response; please retry.",
+        }
     stdout = proc.stdout.strip()
     for line in reversed(stdout.splitlines()):
         line = line.strip()
