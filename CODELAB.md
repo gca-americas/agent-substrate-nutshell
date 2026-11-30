@@ -9,8 +9,6 @@ status: Published
 
 ## Introduction
 
-Brought to you by Google Cloud Americas' Advocacy team.
-
 This hands-on workshop (about 60–90 minutes) uses a simple example to show how to set up **[Agent Substrate](https://github.com/agent-substrate/substrate)** on **Google Kubernetes Engine (GKE)** and see it in action. Guided by an interactive workbench in Cloud Shell, you will bootstrap a GKE cluster and snapshot bucket, deploy `ate-system`, configure Gemini Platform Memory Bank and Zero-Secrets Egress, inspect and test two stateful agent containers locally in Docker, and watch both agents take turns sharing a single warm gVisor Pod on GKE—freezing live memory and disk to Cloud Storage when idle (`$0` compute) and waking back up in under 500 ms.
 
 ![Two control planes and sub-500ms wake-up path in Agent Substrate](img/introduction.png)
