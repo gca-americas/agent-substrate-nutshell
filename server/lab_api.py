@@ -1239,7 +1239,8 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                         try:
                             live_tpl = json.loads(get_tpl.stdout)
                             live_img = ((live_tpl.get("containers") or [{}])[0]).get("image", "")
-                            if live_img and desired_img and live_img != desired_img:
+                            golden_err = ((live_tpl.get("status") or {}).get("goldenSnapshotStatus") or {}).get("errorMessage", "")
+                            if golden_err or (live_img and desired_img and live_img != desired_img):
                                 subprocess.run(
                                     ["kubectl", "ate", "delete", "actor", actor_name, "-a", "agent-demo"],
                                     env=env, capture_output=True, text=True, timeout=20, check=False,
@@ -1295,16 +1296,26 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                         timeout=15,
                         check=False,
                     )
-                    eg_verb = "update" if get_eg.returncode == 0 else "create"
+                    eg_out = (get_eg.stdout or "") + (get_eg.stderr or "")
+                    has_eg = get_eg.returncode == 0 and "has no egress policy" not in eg_out.lower()
+                    if has_eg:
+                        subprocess.run(
+                            ["kubectl", "ate", "delete", "egress-policy", actor_name, "-a", "agent-demo"],
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            timeout=20,
+                            check=False,
+                        )
                     ep = subprocess.run(
-                        ["kubectl", "ate", eg_verb, "egress-policy", actor_name, "-a", "agent-demo", "-f", str(egress_file)],
+                        ["kubectl", "ate", "create", "egress-policy", actor_name, "-a", "agent-demo", "-f", str(egress_file)],
                         env=env,
                         capture_output=True,
                         text=True,
                         timeout=20,
                         check=False,
                     )
-                    out_lines.append(f"$ kubectl ate {eg_verb} egress-policy {actor_name}\n{(ep.stdout or ep.stderr).strip()}")
+                    out_lines.append(f"$ kubectl ate create egress-policy {actor_name}\n{(ep.stdout or ep.stderr).strip()}")
 
                 _ensure_actor_proxies(env)
                 status_p = subprocess.run(

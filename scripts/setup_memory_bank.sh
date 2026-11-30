@@ -51,6 +51,15 @@ gcloud iam service-accounts add-iam-policy-binding "${SA_EMAIL}" \
 gcloud artifacts repositories describe demo-agents --location="${GCE_REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1 || \
   gcloud artifacts repositories create demo-agents --repository-format=docker --location="${GCE_REGION}" --project="${PROJECT_ID}"
 
+NODE_GSA="ate-gke-node@${PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud iam service-accounts describe "${NODE_GSA}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud artifacts repositories add-iam-policy-binding demo-agents \
+    --location="${GCE_REGION}" \
+    --project="${PROJECT_ID}" \
+    --member="serviceAccount:${NODE_GSA}" \
+    --role="roles/artifactregistry.reader" --quiet >/dev/null
+fi
+
 mkdir -p "$ROOT_DIR/lab/.ssh" && chmod 700 "$ROOT_DIR/lab/.ssh"
 [ -f "$ROOT_DIR/lab/.ssh/id_ed25519" ] || \
   ssh-keygen -t ed25519 -f "$ROOT_DIR/lab/.ssh/id_ed25519" -N "" -C "substrate-workshop" >/dev/null
