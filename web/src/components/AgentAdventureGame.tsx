@@ -789,7 +789,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       }
 
       const candidates = s.computers
-        .filter(c => !c.solved && !c.missed && c.z > -0.02 && c.z < 0.78)
+        .filter(c => !c.solved && !c.missed && c.z > -0.02 && c.z < 0.96)
         .sort((a, b) => a.z - b.z);
       const target = candidates[0];
       if (!target) return;
@@ -1308,11 +1308,12 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
       s.spawnTimer -= dt;
       const maxActive = cfg.timedSec ? 3 : 2;
-      const minZClear = cfg.timedSec ? 0.66 : 0.58;
-      const activeUnsolved = s.computers.filter(c => !c.solved && c.z > 0.05);
-      if (s.spawnTimer <= 0 && activeUnsolved.length < maxActive && cfg.roadTools) {
-        if (s.computers.every(c => c.z < minZClear)) {
-          s.spawnTimer = cfg.timedSec ? 0.85 : Math.max(1.1, 1.4 - (s.stage - 1) * 0.12);
+      const minZClear = cfg.timedSec ? 0.68 : 0.58;
+      const activeUnsolved = s.computers.filter(c => !c.solved && !c.missed && c.z > 0.05);
+      const needsImmediate = activeUnsolved.length === 0 && s.computers.every(c => c.z < 0.85);
+      if ((needsImmediate || s.spawnTimer <= 0) && activeUnsolved.length < maxActive && cfg.roadTools) {
+        if (needsImmediate || s.computers.every(c => c.z < minZClear)) {
+          s.spawnTimer = cfg.timedSec ? 0.75 : Math.max(1.05, 1.35 - (s.stage - 1) * 0.12);
           const lanes = [-0.46, 0, 0.46];
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
           s.computers.push({
@@ -1449,7 +1450,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         );
       }
 
-      if (scale > 0.25 && !comp.solved) {
+      if (scale > 0.16 && !comp.solved && !comp.missed) {
         const fontSize = Math.max(10, Math.min(13, Math.round(13.5 * Math.min(1, scale * 1.35))));
         ctx.font = `bold ${fontSize}px monospace`;
         const text = comp.problem.label;
@@ -1839,12 +1840,44 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fill();
         }
 
-        const nextUnsolved = s.computers
+        const upcomingUnsolved = s.computers
           .filter(c => !c.solved && !c.missed && c.z > 0.0)
-          .sort((a, b) => a.z - b.z)[0];
+          .sort((a, b) => a.z - b.z);
+        const nextUnsolved = upcomingUnsolved[0];
+        const secondUnsolved = upcomingUnsolved[1];
+
+        // Always-visible "HOST NOW" banner in the sky so players clearly see what to host (especially on 90s Dash!)
+        if (nextUnsolved) {
+          const bannerW = secondUnsolved ? 510 : 300;
+          const bannerH = 30;
+          const bx = (CANVAS_W - bannerW) / 2;
+          const by = 44;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bannerW, bannerH, 8);
+          ctx.fill();
+          ctx.strokeStyle = nextUnsolved.problem.badgeColor;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = secondUnsolved ? 'left' : 'center';
+          ctx.font = 'bold 12px monospace';
+          ctx.fillStyle = nextUnsolved.problem.badgeColor;
+          const hostText = `HOST NOW: ${nextUnsolved.problem.label}`;
+          ctx.fillText(hostText, secondUnsolved ? bx + 14 : CANVAS_W / 2, by + bannerH / 2 + 0.5);
+
+          if (secondUnsolved) {
+            ctx.textAlign = 'right';
+            ctx.font = '11px monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(`NEXT: ${secondUnsolved.problem.label}`, bx + bannerW - 14, by + bannerH / 2 + 0.5);
+          }
+        }
+
         const sorted = [...s.computers].sort((a, b) => b.z - a.z);
         for (const comp of sorted) {
-          if (comp.z < -0.06 || comp.z > 0.98) continue;
+          if (comp.z < -0.06 || comp.z > 1.0) continue;
           const pr = project(comp.lane, comp.z, s.curve);
           drawRetroComputer(ctx, pr.x, pr.y, pr.scale, comp, nextUnsolved?.id === comp.id);
         }
