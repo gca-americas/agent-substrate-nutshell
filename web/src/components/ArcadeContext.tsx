@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Gamepad2 } from 'lucide-react';
 
 interface ArcadeContextValue {
+  enabled: boolean;
   openArcade: () => void;
   isWaiting: boolean;
   incWaiting: () => void;
@@ -9,6 +10,7 @@ interface ArcadeContextValue {
 }
 
 const ArcadeContext = createContext<ArcadeContextValue>({
+  enabled: false,
   openArcade: () => {},
   isWaiting: false,
   incWaiting: () => {},
@@ -16,10 +18,12 @@ const ArcadeContext = createContext<ArcadeContextValue>({
 });
 
 export function ArcadeProvider({
+  enabled = true,
   onOpen,
   externalWaiting = false,
   children,
 }: {
+  enabled?: boolean;
   onOpen: () => void;
   externalWaiting?: boolean;
   children: React.ReactNode;
@@ -32,8 +36,9 @@ export function ArcadeProvider({
   return (
     <ArcadeContext.Provider
       value={{
+        enabled,
         openArcade: onOpen,
-        isWaiting: externalWaiting || waitCount > 0,
+        isWaiting: enabled && (externalWaiting || waitCount > 0),
         incWaiting,
         decWaiting,
       }}
@@ -57,7 +62,8 @@ export function useArcadeWaiting(active: boolean) {
 }
 
 export function PlayWhileWaitingButton() {
-  const { openArcade } = useContext(ArcadeContext);
+  const { enabled, openArcade } = useContext(ArcadeContext);
+  if (!enabled) return null;
   return (
     <button
       type="button"
