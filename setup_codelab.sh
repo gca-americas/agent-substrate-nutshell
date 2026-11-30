@@ -76,6 +76,7 @@ if [ -n "$PROJECT" ]; then
         container.googleapis.com \
         storage.googleapis.com \
         aiplatform.googleapis.com \
+        cloudaicompanion.googleapis.com \
         artifactregistry.googleapis.com \
         cloudbuild.googleapis.com \
         --project="$PROJECT" --quiet >/dev/null 2>&1 || \

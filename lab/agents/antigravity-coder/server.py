@@ -9,7 +9,7 @@ import ws_sshd
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT", "my-gcp-project")
 PROJECT_NUM = os.environ.get("GOOGLE_CLOUD_PROJECT_NUMBER", "123456789012")
 LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "global")
-AGY_MODEL = os.environ.get("AGY_MODEL", "gemini-3.8-flash")
+AGY_MODEL = os.environ.get("AGY_MODEL", "gemini-3.8-flash-medium")
 TRUST_BUNDLE = "/run/ate/egress-trust-bundle/trust-bundle.pem"
 META_ADDR = ("127.0.0.1", 18321)
 
@@ -145,6 +145,7 @@ def invoke_agy(prompt: str) -> dict:
         "HOME": AGY_HOME,
         "AGY_ADC_AUTH": "true",
         "GOOGLE_CLOUD_PROJECT": PROJECT_ID,
+        "GOOGLE_CLOUD_QUOTA_PROJECT": PROJECT_ID,
         "GOOGLE_CLOUD_LOCATION": LOCATION,
     })
     if USE_ZERO_SECRETS_STUB:

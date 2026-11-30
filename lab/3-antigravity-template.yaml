@@ -19,7 +19,7 @@ containers:
       - name: GOOGLE_CLOUD_LOCATION
         value: global
       - name: AGY_MODEL
-        value: gemini-3.8-flash
+        value: gemini-3.8-flash-medium
       - name: SSL_CERT_FILE
         value: /run/ate/egress-trust-bundle/trust-bundle.pem
     volumeMounts:

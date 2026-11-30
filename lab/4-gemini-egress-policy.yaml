@@ -8,6 +8,8 @@ rules:
         - aiplatform.googleapis.com
         - us-central1-aiplatform.googleapis.com
         - global-aiplatform.googleapis.com
+        - cloudaicompanion.googleapis.com
+        - cloudcode-pa.googleapis.com
       effects:
         replaceHeaders:
           - header: Authorization

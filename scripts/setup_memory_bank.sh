@@ -23,6 +23,7 @@ export PATH="$(go env GOPATH 2>/dev/null || echo "$HOME/go")/bin:$PATH"
 echo "[STAGE:0] Configuring demo-gemini-sa Workload Identity & Artifact Registry..."
 gcloud services enable \
   aiplatform.googleapis.com \
+  cloudaicompanion.googleapis.com \
   artifactregistry.googleapis.com \
   cloudbuild.googleapis.com \
   --project="${PROJECT_ID}"
