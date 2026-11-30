@@ -257,7 +257,7 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
       answer: 'Z',
       badgeColor: '#38bdf8',
       successTip: '✓ K8s Pod + Inference Gateway serves LLMs reliably!',
-      wrongHint: 'LLMs & steady apps belong on [Z] K8s Pod!',
+      wrongHint: 'LLMs & long-running apps belong on [Z] K8s Pod!',
     },
     {
       label: 'LONG-RUNNING APP',
@@ -267,11 +267,11 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
       wrongHint: 'Long-running apps need [Z] K8s Pod!',
     },
     {
-      label: 'STATELESS API',
+      label: 'ALWAYS-ON SERVICE',
       answer: 'Z',
       badgeColor: '#38bdf8',
-      successTip: '✓ K8s Deployment scales stateless APIs cleanly!',
-      wrongHint: 'Use [Z] K8s Pod for steady stateless APIs!',
+      successTip: '✓ K8s Pod keeps always-on services warm 24/7!',
+      wrongHint: 'Always-on services belong on [Z] K8s Pod!',
     },
   ],
   X: [
@@ -279,8 +279,15 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
       label: 'IDEMPOTENT APP',
       answer: 'X',
       badgeColor: '#fbbf24',
-      successTip: '✓ Knative scales stateless idempotent apps to $0!',
+      successTip: '✓ Knative scales idempotent apps to $0 when idle!',
       wrongHint: 'Idempotent bursty jobs fit [X] Knative!',
+    },
+    {
+      label: 'STATELESS API',
+      answer: 'X',
+      badgeColor: '#fbbf24',
+      successTip: '✓ Knative scales stateless HTTP APIs to zero seamlessly!',
+      wrongHint: 'Stateless scale-to-zero APIs fit [X] Knative!',
     },
     {
       label: 'EVENT WEBHOOK',
@@ -316,8 +323,8 @@ const ROAD_PROBLEMS: Record<RoadTool, RoadProblem[]> = {
 };
 
 const ROAD_TOOL_META: Record<RoadTool, { name: string; desc: string; color: string }> = {
-  Z: { name: 'K8s Pod', desc: 'LLM / Steady', color: '#38bdf8' },
-  X: { name: 'Knative', desc: 'Idempotent', color: '#fbbf24' },
+  Z: { name: 'K8s Pod', desc: 'LLM / Long-Running', color: '#38bdf8' },
+  X: { name: 'Knative', desc: 'Stateless / Idempotent', color: '#fbbf24' },
   C: { name: 'Substrate', desc: 'AI Agent', color: '#34d399' },
 };
 
