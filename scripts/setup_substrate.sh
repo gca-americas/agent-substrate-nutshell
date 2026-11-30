@@ -10,6 +10,8 @@ PROJECT_FILE="$HOME/project_id.txt"
 FILE_PROJECT=""
 [ -f "$PROJECT_FILE" ] && FILE_PROJECT="$(tr -d '[:space:]' < "$PROJECT_FILE" || true)"
 export PROJECT_ID="${PROJECT_ID:-${GCP_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-${FILE_PROJECT:-$(gcloud config get-value project 2>/dev/null)}}}}"
+export GCE_REGION="${GCE_REGION:-us-west1}"
+export CLUSTER_LOCATION="${CLUSTER_LOCATION:-us-west1-c}"
 export CLUSTER_NAME="${CLUSTER_NAME:-substrate-demo}"
 export BUCKET_NAME="${BUCKET_NAME:-snapshot-${CLUSTER_NAME}-${PROJECT_ID}}"
 if [ -z "${KUBECONFIG:-}" ] && [ -f "$ROOT_DIR/lab/.kubeconfig" ]; then
