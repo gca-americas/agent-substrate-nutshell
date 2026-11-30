@@ -73,6 +73,8 @@ The interactive workbench runs in Cloud Shell (or on your local machine) as a Re
 
 ## Setup
 
+Enable_GDP_Credits_Banner: True
+
 ### Claim your workshop credits
 
 If you were given a Google Cloud credit for this session, claim it first. It takes about a minute and creates the billing account for you.
