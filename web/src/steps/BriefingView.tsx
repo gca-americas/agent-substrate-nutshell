@@ -17,7 +17,7 @@ export function BriefingView({ onStart }: { onStart: () => void }) {
         style={{ borderColor: 'var(--hairline)' }}
       >
         <img
-          src="/agent-substrate-nutshell-title.png"
+          src="/agent-substrate-nutshell-title.jpg"
           alt="Agent Substrate in a nutshell — Alice (ADK), Cloud Storage snapshots, 1 warm gVisor Pod, Gemini Memory Bank, and Bob (Antigravity CLI)"
           className="w-full h-auto block"
         />
