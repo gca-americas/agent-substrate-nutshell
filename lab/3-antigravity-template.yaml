@@ -1,0 +1,50 @@
+# Bob's Google Antigravity CLI (`agy`) Coding Agent
+# - Installs & runs `/usr/local/bin/agy` (https://antigravity.google/cli/install.sh)
+# - Executes `pytest` & `git diff` inside an isolated gVisor sandbox (/workspace/repo) on the SAME 1 warm Pod
+# - Connects out to Gemini Platform (`AGY_ADC_AUTH=true`) with ZERO GCP secrets inside gVisor
+metadata:
+  atespace: agent-demo
+  name: antigravity-agent
+workerSelector:
+  matchLabels:
+    workload: agent-session
+containers:
+  - name: antigravity
+    image: ${AGY_IMAGE_REF}
+    env:
+      - name: GOOGLE_CLOUD_PROJECT
+        value: ${PROJECT_ID}
+      - name: GOOGLE_CLOUD_PROJECT_NUMBER
+        value: "${PROJECT_NUMBER}"
+      - name: GOOGLE_CLOUD_LOCATION
+        value: global
+      - name: AGY_MODEL
+        value: gemini-3.8-flash
+      - name: SSL_CERT_FILE
+        value: /run/ate/egress-trust-bundle/trust-bundle.pem
+    volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: system-info
+        mountPath: /run/ate/egress-trust-bundle
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - trustBundle:
+            names:
+              - egress-mitm.ate.dev
+              - system-roots.ate.dev
+            path: trust-bundle.pem
+resources:
+  limits:
+    cpuMillicores: 1500
+    memoryBytes: 2147483648
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

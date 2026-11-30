@@ -1,0 +1,46 @@
+{
+  "workbench": {
+    "topNav": {
+      "briefing": "Briefing",
+      "briefingTitle": "Return to Workshop Briefing",
+      "stepTitle": "Step {{step}}: {{label}}",
+      "language": "Select language",
+      "toggleTheme": "Toggle color theme",
+      "switchToLight": "Switch to light mode",
+      "switchToDark": "Switch to dark mode"
+    },
+    "stepShell": {
+      "back": "Back",
+      "next": "Next",
+      "backToStart": "Back to start",
+      "stepProgress": "Step {{current}} of {{total}}"
+    },
+    "catchUp": {
+      "kicker": "Earlier steps",
+      "openSingular": "1 of {{total}} edit from earlier steps is still open. One click writes the solution to disk so this step works cleanly.",
+      "openPlural": "{{open}} of {{total}} edits from earlier steps are still open. One click writes the solutions to disk so this step works cleanly.",
+      "allComplete": "All {{total}} edits from earlier steps are in place on disk.",
+      "filledBanner": "Filled {{count}} earlier edit(s) on disk.",
+      "fillButton": "Fill in earlier steps"
+    },
+    "codeEditor": {
+      "saved": "Saved",
+      "saving": "Saving...",
+      "unsaved": "Unsaved",
+      "invalid": "Syntax Error",
+      "modified": "Modified",
+      "regionBadge": "Region: {{region}}",
+      "diskChanged": "Changed on disk · Reload",
+      "diskChangedTitle": "This file was updated externally on disk. Click to reload.",
+      "autoFillPrompt": "Fill solution ({{remaining}} more click(s))",
+      "autoFillReady": "Click once more to fill solution",
+      "autoFillDone": "Solution filled",
+      "reset": "Reset",
+      "resetTitle": "Reset code to starter state",
+      "copy": "Copy",
+      "copied": "Copied",
+      "footerHint": "Live disk-synced editor · Tab indent supported",
+      "lineCount": "{{count}} lines"
+    }
+  }
+}

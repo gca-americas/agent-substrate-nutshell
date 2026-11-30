@@ -1,0 +1,15 @@
+# Zero-Secrets HTTPS Egress Policy (Gemini Platform):
+# Both Alice (Google ADK) and Bob (Google Antigravity CLI `agy`) send dummy placeholder
+# Authorization headers; atenet-egress terminates TLS, fetches a fresh GKE Workload
+# Identity token from k8s-credential-provider, and injects it outside the sandbox!
+rules:
+  - https:
+      hostnames:
+        - aiplatform.googleapis.com
+        - us-central1-aiplatform.googleapis.com
+        - global-aiplatform.googleapis.com
+      effects:
+        replaceHeaders:
+          - header: Authorization
+            prefix: "Bearer "
+            credentialUri: ate-secret://k8s.io/default/agent-demo/gemini-platform-creds/token

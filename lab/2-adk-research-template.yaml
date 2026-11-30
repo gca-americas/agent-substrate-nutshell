@@ -1,0 +1,53 @@
+# Alice's ADK Deep-Research & Customer Briefing Agent (Google ADK + Gemini)
+# - Configured via standard ADK env vars + Gemini Platform Memory Bank
+# - Recalls Gemini Platform Memory Bank facts & writes multi-turn local artifacts (/workspace/artifacts)
+metadata:
+  atespace: agent-demo
+  name: adk-research-agent
+workerSelector:
+  matchLabels:
+    workload: agent-session
+containers:
+  - name: adk
+    image: ${ADK_IMAGE_REF}
+    env:
+      - name: GOOGLE_GENAI_USE_VERTEXAI
+        value: "true"
+      - name: GOOGLE_CLOUD_PROJECT
+        value: ${PROJECT_ID}
+      - name: GOOGLE_CLOUD_LOCATION
+        value: global
+      - name: MEMORY_BANK_LOCATION
+        value: us-central1
+      - name: GEMINI_AGENT_ENGINE_ID
+        value: "${GEMINI_AGENT_ENGINE_ID}"
+      - name: SSL_CERT_FILE
+        value: /run/ate/egress-trust-bundle/trust-bundle.pem
+      - name: REQUESTS_CA_BUNDLE
+        value: /run/ate/egress-trust-bundle/trust-bundle.pem
+    volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: system-info
+        mountPath: /run/ate/egress-trust-bundle
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - trustBundle:
+            names:
+              - egress-mitm.ate.dev
+              - system-roots.ate.dev
+            path: trust-bundle.pem
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 1073741824
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

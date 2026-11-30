@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-demo
+---
+# Shared Pool of JUST ONE Warm gVisor Pod (multiplexing both Alice's ADK & Bob's Antigravity CLI!)
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: warm-gvisor-pool
+  namespace: agent-demo
+  labels:
+    workload: agent-session
+spec:
+  replicas: 1
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.0
+  sandboxClasses:
+    - name: gvisor
+  template:
+    resources:
+      limits:
+        cpu: "2"
+        memory: 3Gi
+      requests:
+        cpu: 500m
+        memory: 2Gi

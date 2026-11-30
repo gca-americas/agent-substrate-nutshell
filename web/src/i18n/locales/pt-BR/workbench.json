@@ -1,0 +1,46 @@
+{
+  "workbench": {
+    "topNav": {
+      "briefing": "Início",
+      "briefingTitle": "Voltar ao resumo do workshop",
+      "stepTitle": "Etapa {{step}}: {{label}}",
+      "language": "Selecionar idioma",
+      "toggleTheme": "Alternar tema de cores",
+      "switchToLight": "Mudar para o modo claro",
+      "switchToDark": "Mudar para o modo escuro"
+    },
+    "stepShell": {
+      "back": "Voltar",
+      "next": "Avançar",
+      "backToStart": "Voltar ao início",
+      "stepProgress": "Etapa {{current}} de {{total}}"
+    },
+    "catchUp": {
+      "kicker": "Etapas anteriores",
+      "openSingular": "1 de {{total}} edição das etapas anteriores ainda está pendente. Um clique grava a solução no disco para que esta etapa funcione perfeitamente.",
+      "openPlural": "{{open}} de {{total}} edições das etapas anteriores ainda estão pendentes. Um clique grava as soluções no disco para que esta etapa funcione perfeitamente.",
+      "allComplete": "Todas as {{total}} edições das etapas anteriores já estão gravadas no disco.",
+      "filledBanner": "{{count}} edição(ões) anterior(es) gravada(s) no disco.",
+      "fillButton": "Preencher etapas anteriores"
+    },
+    "codeEditor": {
+      "saved": "Salvo",
+      "saving": "Salvando...",
+      "unsaved": "Não salvo",
+      "invalid": "Erro de sintaxe",
+      "modified": "Modificado",
+      "regionBadge": "Região: {{region}}",
+      "diskChanged": "Alterado no disco · Recarregar",
+      "diskChangedTitle": "Este arquivo foi atualizado externamente no disco. Clique para recarregar.",
+      "autoFillPrompt": "Preencher solução (mais {{remaining}} clique(s))",
+      "autoFillReady": "Clique mais uma vez para preencher a solução",
+      "autoFillDone": "Solução preenchida",
+      "reset": "Redefinir",
+      "resetTitle": "Restaurar o código para o estado inicial",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "footerHint": "Editor sincronizado ao vivo com o disco · Indentação com Tab",
+      "lineCount": "{{count}} linhas"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "workbench": {
+    "topNav": {
+      "briefing": "Inicio",
+      "briefingTitle": "Volver al resumen del taller",
+      "stepTitle": "Paso {{step}}: {{label}}",
+      "language": "Seleccionar idioma",
+      "toggleTheme": "Cambiar tema de color",
+      "switchToLight": "Cambiar a modo claro",
+      "switchToDark": "Cambiar a modo oscuro"
+    },
+    "stepShell": {
+      "back": "Anterior",
+      "next": "Siguiente",
+      "backToStart": "Volver al inicio",
+      "stepProgress": "Paso {{current}} de {{total}}"
+    },
+    "catchUp": {
+      "kicker": "Pasos anteriores",
+      "openSingular": "Queda 1 de {{total}} cambio pendiente de los pasos anteriores. Con un clic se escribe la solución en disco para que este paso funcione sin problemas.",
+      "openPlural": "Quedan {{open}} de {{total}} cambios pendientes de los pasos anteriores. Con un clic se escriben las soluciones en disco para que este paso funcione sin problemas.",
+      "allComplete": "Los {{total}} cambios de los pasos anteriores ya están aplicados en disco.",
+      "filledBanner": "Se completaron {{count}} cambio(s) de pasos anteriores en disco.",
+      "fillButton": "Completar pasos anteriores"
+    },
+    "codeEditor": {
+      "saved": "Guardado",
+      "saving": "Guardando...",
+      "unsaved": "Sin guardar",
+      "invalid": "Error de sintaxis",
+      "modified": "Modificado",
+      "regionBadge": "Región: {{region}}",
+      "diskChanged": "Cambió en disco · Recargar",
+      "diskChangedTitle": "Este archivo se actualizó externamente en el disco. Haz clic para recargar.",
+      "autoFillPrompt": "Autocompletar solución ({{remaining}} clic(s) más)",
+      "autoFillReady": "Haz un clic más para autocompletar la solución",
+      "autoFillDone": "Solución aplicada",
+      "reset": "Restablecer",
+      "resetTitle": "Restablecer el código al estado inicial",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "footerHint": "Editor sincronizado en vivo con el disco · Sangría con Tab",
+      "lineCount": "{{count}} líneas"
+    }
+  }
+}

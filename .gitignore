@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pids/
+logs/
+runs/
+lab/.ssh/
+lab/.kubeconfig
+web/node_modules/
+web/dist/
+.DS_Store

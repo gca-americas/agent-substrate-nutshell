@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-vibe-blue: var(--color-vibe-blue);
+  --color-vibe-purple: var(--color-vibe-purple);
+  --color-vibe-cyan: var(--color-vibe-cyan);
+
+  --color-stage: var(--color-stage);
+  --color-card: var(--color-card);
+  --color-card-hover: var(--color-card-hover);
+  --color-input: var(--color-input);
+
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-hairline: var(--hairline);
+  --color-overlay: var(--overlay);
+
+  --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-rise: rise 0.3s ease-out backwards;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root {
+  --bg: #0c0d10;
+  --fg: #ececec;
+  --fg-muted: #b0b5bf;
+  --fg-faint: #7b818f;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
+  --overlay: rgba(255, 255, 255, 0.04);
+
+  --color-stage: #0c0d10;
+  --color-card: #13151a;
+  --color-card-hover: #1a1d24;
+  --color-input: #16181f;
+
+  --color-vibe-blue: #38bdf8;
+  --color-vibe-purple: #14b8a6;
+  --color-vibe-cyan: #22d3ee;
+
+  --card: var(--color-card);
+  --accent: var(--color-vibe-cyan);
+  --amber: #f59e0b;
+  --green: #34d399;
+  --red: #f43f5e;
+
+  --aurora-opacity: 0.14;
+  --aurora-blend: screen;
+  --beam-opacity: 0;
+  --grain-opacity: 0;
+
+  color-scheme: dark;
+}
+
+:root.light,
+html.light {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --fg-muted: #4b5563;
+  --fg-faint: #6b7280;
+  --hairline: rgba(15, 23, 42, 0.11);
+  --hairline-strong: rgba(15, 23, 42, 0.22);
+  --overlay: rgba(15, 23, 42, 0.03);
+
+  --color-stage: #ffffff;
+  --color-card: #f9fafb;
+  --color-card-hover: #f3f4f6;
+  --color-input: #ffffff;
+
+  --color-vibe-blue: #0284c7;
+  --color-vibe-purple: #0f766e;
+  --color-vibe-cyan: #0e7490;
+
+  --card: var(--color-card);
+  --accent: var(--color-vibe-cyan);
+  --amber: #b45309;
+  --green: #047857;
+  --red: #be123c;
+
+  --aurora-opacity: 0.04;
+  --aurora-blend: multiply;
+  --beam-opacity: 0;
+  --grain-opacity: 0;
+
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Clean Google-Doc style prose container */
+.doc-body p {
+  margin-top: 0.95rem;
+  margin-bottom: 0.95rem;
+  color: var(--fg-muted);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.doc-body strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.doc-body ul,
+.doc-body ol {
+  margin-top: 0.85rem;
+  margin-bottom: 1.1rem;
+  padding-left: 1.4rem;
+  color: var(--fg-muted);
+  font-size: 1rem;
+  line-height: 1.72;
+}
+
+.doc-body ul {
+  list-style-type: disc;
+}
+
+.doc-body ol {
+  list-style-type: decimal;
+}
+
+.doc-body li {
+  margin-top: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.doc-code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12rem 0.38rem;
+  border-radius: 0.35rem;
+  background: var(--overlay);
+  border: 1px solid var(--hairline);
+  color: var(--fg);
+}
+
+@keyframes svg-dash-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes svg-ring-pulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.svg-flow-line {
+  stroke-dasharray: 6 6;
+  animation: svg-dash-flow 0.85s linear infinite;
+}
+
+.svg-active-pulse {
+  animation: svg-ring-pulse 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg-flow-line,
+  .svg-active-pulse {
+    animation: none;
+  }
+}
+
+.ambience {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ambience__blob,
+.ambience__beam,
+.ambience__grid,
+.ambience__grain {
+  display: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-stage);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 4px;
+}

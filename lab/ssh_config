@@ -1,0 +1,23 @@
+# SSH directly into Alice's or Bob's gVisor Actor sandbox via Agent Substrate's router:
+#   ssh -F lab/ssh_config alice-pod
+#   ssh -F lab/ssh_config bob-pod
+
+Host alice-pod
+  HostName 127.0.0.1
+  User root
+  IdentityFile lab/.ssh/id_ed25519
+  IdentitiesOnly yes
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+  ProxyCommand python3 lab/ws_ssh_proxy.py 9001
+
+Host bob-pod
+  HostName 127.0.0.1
+  User root
+  IdentityFile lab/.ssh/id_ed25519
+  IdentitiesOnly yes
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+  ProxyCommand python3 lab/ws_ssh_proxy.py 9002
