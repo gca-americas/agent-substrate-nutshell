@@ -15,6 +15,8 @@ This hands-on workshop (about 60–90 minutes) uses a simple example to show how
 
 ### Overview
 
+![Agent Substrate in a nutshell — Alice (ADK), Cloud Storage snapshots, 1 warm gVisor Pod, Gemini Memory Bank, and Bob (Antigravity CLI)](img/agent-substrate-nutshell-title.png)
+
 Stateful AI agents hold live conversation state in RAM and working files on disk between turns, yet spend roughly 95% of their lifetime idle waiting on language models or humans. Standard Kubernetes primitives force an awkward trade-off:
 
 - **Deployments** are ideal for stateless APIs and model serving, not long-lived per-user agent sessions.

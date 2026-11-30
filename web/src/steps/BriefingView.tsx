@@ -12,6 +12,17 @@ export function BriefingView({ onStart }: { onStart: () => void }) {
         lead={t('workshop.briefing.lead')}
       />
 
+      <figure
+        className="mb-6 overflow-hidden rounded-xl border shadow-sm"
+        style={{ borderColor: 'var(--hairline)' }}
+      >
+        <img
+          src="/agent-substrate-nutshell-title.png"
+          alt="Agent Substrate in a nutshell — Alice (ADK), Cloud Storage snapshots, 1 warm gVisor Pod, Gemini Memory Bank, and Bob (Antigravity CLI)"
+          className="w-full h-auto block"
+        />
+      </figure>
+
       <DocSection>
         <ol>
           <li>
