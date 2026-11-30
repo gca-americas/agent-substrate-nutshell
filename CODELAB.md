@@ -259,7 +259,7 @@ Step 6 explores Alice's `adk-researcher` container (`Dockerfile`, `requirements.
 
 ![Step 7: Zero-Secrets Egress and Image Push in the Agent Substrate Workbench](img/step7.png)
 
-Because multiple users share one warm Pod, gVisor blocks GKE's metadata server (`169.254.169.254`). Step 7 walks through the three files that keep real credentials completely outside the sandbox:
+Because multiple users share one warm Pod, gVisor blocks GKE's metadata server. Step 7 walks through the three files that keep real credentials completely outside the sandbox:
 
 - **`lab/4-gemini-egress-policy.yaml`**: Matches Gemini Platform API hostnames and replaces the `Authorization` header with `ate-secret://k8s.io/default/agent-demo/gemini-platform-creds/token`.
 - **`lab/0-credential-provider.yaml`**: Runs `gemini-token-refresher` outside gVisor via Workload Identity.

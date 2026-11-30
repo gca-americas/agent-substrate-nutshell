@@ -205,13 +205,13 @@
       "s5StopBusy": "Stopping...",
       "s5StopDone": "alice-local stopped",
       "whyNextTitle": "Why Steps 7 & 8 (Agent Substrate) come next",
-      "whyNextBody": "Plain Docker had two gaps here: (1) the container could grab your host Google Cloud token from 169.254.169.254, and (2) stopping alice-local wiped her in-RAM session and /workspace files. Next, Step 7 wires zero-secrets egress and Step 8 snapshots RAM + /workspace to Cloud Storage."
+      "whyNextBody": "Plain Docker had two gaps here: (1) the container could grab your host Google Cloud token from GKE's metadata server, and (2) stopping alice-local wiped her in-RAM session and /workspace files. Next, Step 7 wires zero-secrets egress and Step 8 snapshots RAM + /workspace to Cloud Storage."
     },
     "step3": {
       "title": "Zero-Secrets Egress & Image Push",
       "lead": "Inspect how Agent Substrate swaps OAuth tokens outside gVisor, test the local stub, and push our built containers to Artifact Registry.",
       "conceptHeading": "Zero secrets inside the sandbox",
-      "conceptSummary": "Because multiple users share one warm Pod, gVisor blocks GKE's metadata server (169.254.169.254). Inside the container, entrypoint.py returns a placeholder string so Google's SDK sends the HTTPS request, and atenet-egress swaps in a fresh token from a Kubernetes Secret on the way out.",
+      "conceptSummary": "Because multiple users share one warm Pod, gVisor blocks GKE's metadata server. Inside the container, entrypoint.py returns a placeholder string so Google's SDK sends the HTTPS request, and atenet-egress swaps in a fresh token from a Kubernetes Secret on the way out.",
       "conceptCaption": "Click either header card above to inspect the HTTP headers before and after atenet-egress.",
       "explorerHeading": "1. Inside the Zero-Secrets Egress Files",
       "explorerLead": "Click through the three files below to see how credentials stay outside the gVisor sandbox:",

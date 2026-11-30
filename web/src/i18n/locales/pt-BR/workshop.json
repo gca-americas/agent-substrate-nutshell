@@ -205,13 +205,13 @@
       "s5StopBusy": "Parando...",
       "s5StopDone": "alice-local parado",
       "whyNextTitle": "Por que os Passos 7 e 8 (Agent Substrate) vêm a seguir",
-      "whyNextBody": "O Docker padrão deixou duas lacunas: (1) o contêiner pôde pegar o token do host em 169.254.169.254, e (2) parar o alice-local apagou a RAM e o /workspace. No Passo 7 vamos conectar o egress sem segredos e no Passo 8 salvar snapshots de RAM + /workspace no Cloud Storage."
+      "whyNextBody": "O Docker padrão deixou duas lacunas: (1) o contêiner pôde pegar o token do host do servidor de metadados do GKE, e (2) parar o alice-local apagou a RAM e o /workspace. No Passo 7 vamos conectar o egress sem segredos e no Passo 8 salvar snapshots de RAM + /workspace no Cloud Storage."
     },
     "step3": {
       "title": "Egress sem Segredos e Push de Imagens",
       "lead": "Veja como o Agent Substrate injeta tokens OAuth fora do gVisor, teste o stub local e envie as imagens já construídas para o Artifact Registry.",
       "conceptHeading": "Zero segredos dentro do sandbox",
-      "conceptSummary": "Como vários usuários dividem um Pod aquecido, o gVisor bloqueia o servidor de metadados do GKE (169.254.169.254). No contêiner, o entrypoint.py devolve um placeholder para o SDK do Google enviar a chamada HTTPS, e o atenet-egress injeta um token real vindo de um Secret fora do sandbox.",
+      "conceptSummary": "Como vários usuários dividem um Pod aquecido, o gVisor bloqueia o servidor de metadados do GKE. No contêiner, o entrypoint.py devolve um placeholder para o SDK do Google enviar a chamada HTTPS, e o atenet-egress injeta um token real vindo de um Secret fora do sandbox.",
       "conceptCaption": "Clique em qualquer cartão de cabeçalho acima para ver os cabeçalhos HTTP antes e depois do atenet-egress.",
       "explorerHeading": "1. Arquivos do Egress sem Segredos",
       "explorerLead": "Clique nos três arquivos abaixo para ver como as credenciais ficam fora do sandbox gVisor:",

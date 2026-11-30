@@ -341,7 +341,7 @@ export function TwoPlanesAndFastPath() {
 
 /* ── 4. Multi-Tenant Metadata Block & Zero-Secrets Egress Swap ──────────── */
 
-const INSIDE_SANDBOX_HTTP = `# 1. Inside gVisor Actor: 169.254.169.254 is blocked (multi-tenant WorkerPod)
+const INSIDE_SANDBOX_HTTP = `# 1. Inside gVisor Actor: GKE's metadata server is blocked (multi-tenant WorkerPod)
 #    entrypoint.py answers google.auth.default() on GCE_METADATA_HOST=127.0.0.1:18321:
 GET http://127.0.0.1:18321/computeMetadata/v1/instance/service-accounts/default/token
 Metadata-Flavor: Google
@@ -375,7 +375,7 @@ export function ZeroSecretsEgress() {
       <svg
         viewBox="0 0 680 264"
         role="img"
-        aria-label="Inside the multi-tenant gVisor sandbox, GKE metadata 169.254.169.254 is blocked. entrypoint.py returns a dummy placeholder token so unmodified SDKs send the HTTPS call, and atenet-egress outside the sandbox swaps in a real GKE Workload Identity token from a Kubernetes Secret."
+        aria-label="Inside the multi-tenant gVisor sandbox, GKE's metadata server is blocked. entrypoint.py returns a dummy placeholder token so unmodified SDKs send the HTTPS call, and atenet-egress outside the sandbox swaps in a real GKE Workload Identity token from a Kubernetes Secret."
       >
         <defs>
           <Arrow id="zs-line" color={LINE} />
@@ -391,7 +391,7 @@ export function ZeroSecretsEgress() {
           0 GCP keys in RAM or GCS snapshots
         </text>
 
-        <Box x={28} y={64} w={218} h={40} title="169.254.169.254 blocked" note="prevents stealing WorkerPod IAM" tone="red" />
+        <Box x={28} y={64} w={218} h={40} title="GKE's metadata blocked" note="prevents stealing WorkerPod IAM" tone="red" />
         <Box x={28} y={114} w={218} h={42} title="entrypoint.py (:18321)" note="GCE_METADATA_HOST stub" />
         <Box x={28} y={166} w={218} h={42} title="Unmodified ADK / agy CLI" note="sends dummy Bearer header" />
 

@@ -749,7 +749,7 @@ export function FourPillarsRecapSvg() {
     {
       num: '03 · ZERO-SECRETS',
       title: 'Egress Token Swap',
-      lines: ['Blocks 169.254.169.254;', 'injects Workload ID', 'OAuth outside sandbox.'],
+      lines: ["Blocks GKE's metadata", 'server; injects OAuth', 'outside the sandbox.'],
     },
     {
       num: '04 · ANY HARNESS',
