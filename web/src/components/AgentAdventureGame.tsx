@@ -230,7 +230,7 @@ const STAGES: StageDef[] = [
     bossTools: ['Z', 'X', 'C', 'V'],
     bossFireInterval: 1.6,
     bossSpread: 2,
-    brief: 'Dodge bolts & waves! [Z] gVisor · [X] atenet-egress · [C] WorkerPool · [V] GCS Snapshot!',
+    brief: 'Dodge bolts (←/→)! [Z] gVisor · [X] atenet-egress · [C] WorkerPool · [V] GCS Snapshot!',
     takeaway: 'gVisor + atenet-egress + WorkerPool + GCS Snapshots power stateful AI agents on GKE.',
   },
   {
@@ -1157,8 +1157,8 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           const labels = ['SYSCALL', 'LEAK', 'OOM', 'BUG'];
           const atkLabel = labels[Math.floor(Math.random() * labels.length)];
 
-          // On S8 & S9, fire low ground shockwaves you can JUMP over with Space!
-          const waveChance = s.stage === 9 ? 0.42 : s.stage === 8 ? 0.34 : 0;
+          // Only S9 (90s Overdrive Boss) fires low ground shockwaves you JUMP over with Space!
+          const waveChance = s.stage === 9 ? 0.42 : 0;
           if (waveChance > 0 && Math.random() < waveChance) {
             const dir = px >= s.bossX ? 1 : -1;
             const waveSpeed = s.stage === 9 ? 255 + overdriveFrac * 40 : 215;
@@ -2028,7 +2028,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             ctx.fillStyle = '#fca5a5';
             ctx.font = 'bold 13px monospace';
             ctx.fillText(
-              'Watch out: Boss fires attacks! Dodge with ←/→ (or A/D) and SPACE to jump!',
+              'Watch out: Boss fires red bolts! Dodge left/right with ←/→ (or A/D)!',
               CANVAS_W / 2,
               218
             );
@@ -2080,7 +2080,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.font = '13px monospace';
           ctx.fillText(
             cfg.mode === 'boss'
-              ? 'Dodge red bolts with ←/→ (or A/D) and jump over ground waves with SPACE!'
+              ? cfg.stage === 9
+                ? 'Dodge red bolts with ←/→ and jump over ground waves with SPACE!'
+                : 'Dodge red bolts with ←/→ (or A/D) while throwing the right Substrate tool!'
               : '3 misses or wrong tools ends the run — match each workload to its cloud tool!',
             CANVAS_W / 2,
             200
