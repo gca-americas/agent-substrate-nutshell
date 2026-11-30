@@ -38,6 +38,7 @@ if ! kubectl get deployment ate-api-server -n ate-system >/dev/null 2>&1; then
   (
     cd /tmp/substrate
     SNAPSHOT_LOCATION="gs://${BUCKET_NAME}/" \
+    SNAPSHOT_TRANSFER_GSA_NAME="${SNAPSHOT_TRANSFER_GSA_NAME:-ate-snapshot-transfer}" \
     ATE_CREDENTIAL_PROVIDER='{"name":"k8s.io"}' \
     GOTOOLCHAIN=auto go run ./cmd/ate-setup deploy ate-system
   )

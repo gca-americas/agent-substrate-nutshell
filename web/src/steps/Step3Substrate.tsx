@@ -28,6 +28,7 @@ const SUBSTRATE_SCRIPT_BLOCKS: ScriptStageBlock[] = [
   {
     stage: 2,
     code: `  SNAPSHOT_LOCATION="gs://\${BUCKET_NAME}/" \\
+  SNAPSHOT_TRANSFER_GSA_NAME="ate-snapshot-transfer" \\
   ATE_CREDENTIAL_PROVIDER='{"name":"k8s.io"}' \\
   GOTOOLCHAIN=auto go run ./cmd/ate-setup deploy ate-system
 )`,
