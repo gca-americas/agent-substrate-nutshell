@@ -25,12 +25,12 @@ const GKE_SCRIPT_BLOCKS: ScriptStageBlock[] = [
   GOTOOLCHAIN=auto go run . bootstrap \\
     --project-id="\${PROJECT_ID}" \\
     --region="\${GCE_REGION}" \\
-    --name="\${CLUSTER_NAME}" \\
-    --location="\${CLUSTER_LOCATION}" \\
+    --cluster-name="\${CLUSTER_NAME}" \\
+    --cluster-location="\${CLUSTER_LOCATION}" \\
     --release-channel=rapid \\
     --machine-type=e2-standard-4 \\
     --enable-nested-virtualization=false \\
-    --enable-dataplane-v2=true \\`,
+    --separate-system-nodes=false \\`,
   },
   {
     stage: 2,
@@ -126,7 +126,7 @@ export function Step2Setup({
             {t('workshop.step2.choiceVm')}
           </li>
           <li>
-            <code className="doc-code">--enable-dataplane-v2=true</code>:{' '}
+            <code className="doc-code">--separate-system-nodes=false</code>:{' '}
             {t('workshop.step2.choiceDpV2')}
           </li>
           <li>

@@ -30,12 +30,12 @@ else
     GOTOOLCHAIN=auto go run . bootstrap \
       --project-id="${PROJECT_ID}" \
       --region="${GCE_REGION}" \
-      --name="${CLUSTER_NAME}" \
-      --location="${CLUSTER_LOCATION}" \
+      --cluster-name="${CLUSTER_NAME}" \
+      --cluster-location="${CLUSTER_LOCATION}" \
       --release-channel=rapid \
       --machine-type=e2-standard-4 \
       --enable-nested-virtualization=false \
-      --enable-dataplane-v2=true \
+      --separate-system-nodes=false \
       --bucket-name="${BUCKET_NAME}"
   )
 fi

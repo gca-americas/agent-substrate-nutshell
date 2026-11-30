@@ -72,7 +72,7 @@
       "s1Intro": "Click Provision GKE Cluster to run the substrate-gke bootstrapper and save cluster credentials to lab/.kubeconfig:",
       "choiceRapid": "Enables PodCertificate SPIFFE credentials on kubelets required by Agent Substrate.",
       "choiceVm": "Standard VMs—gVisor isolates syscalls in user space, so nested KVM virtualization is not needed.",
-      "choiceDpV2": "Enables Cilium/eBPF networking for fast Pod routing and policy enforcement.",
+      "choiceDpV2": "Keeps system components and workers in one compact node pool for faster workshop provisioning (Dataplane V2 is enabled automatically).",
       "choiceBucket": "Creates the Cloud Storage bucket where worker nodes read and write memory and filesystem snapshots.",
       "runSetupGkeBtn": "Provision GKE Cluster",
       "runningSetupGkeBtn": "Provisioning GKE",
