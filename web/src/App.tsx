@@ -32,8 +32,8 @@ const STEPS: WorkshopStep[] = [
 ];
 
 function TopRightArcadeButton({ atStep23 }: { atStep23: boolean }) {
-  const { enabled, openArcade, isWaiting } = useArcade();
-  if (!enabled || (!atStep23 && !isWaiting)) return null;
+  const { openArcade, isWaiting } = useArcade();
+  if (!atStep23 && !isWaiting) return null;
 
   return (
     <button
@@ -71,13 +71,6 @@ export default function App() {
   const [gameOpen, setGameOpen] = useState(false);
   const [step2SubStep, setStep2SubStep] = useState(0);
   const atStep23 = activeStep === 'step-2' && step2SubStep === 2;
-  const isLiveMode = labState?.mode === 'live';
-
-  useEffect(() => {
-    if (!isLiveMode && gameOpen) {
-      setGameOpen(false);
-    }
-  }, [isLiveMode, gameOpen]);
 
   useEffect(() => {
     try {
@@ -124,11 +117,7 @@ export default function App() {
   };
 
   return (
-    <ArcadeProvider
-      enabled={isLiveMode}
-      onOpen={() => setGameOpen(true)}
-      externalWaiting={anyJobRunning}
-    >
+    <ArcadeProvider onOpen={() => setGameOpen(true)} externalWaiting={anyJobRunning}>
       <div className="min-h-screen bg-stage text-fg font-sans relative overflow-x-clip flex flex-col">
         <Ambience beam={false} />
 
@@ -198,13 +187,11 @@ export default function App() {
         )}
       </StepShell>
 
-        {isLiveMode && (
-          <AgentAdventureGame
-            open={gameOpen}
-            onClose={() => setGameOpen(false)}
-            labState={labState}
-          />
-        )}
+        <AgentAdventureGame
+          open={gameOpen}
+          onClose={() => setGameOpen(false)}
+          labState={labState}
+        />
       </div>
     </ArcadeProvider>
   );
