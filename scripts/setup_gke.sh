@@ -34,6 +34,7 @@ else
       --cluster-location="${CLUSTER_LOCATION}" \
       --release-channel=rapid \
       --machine-type=e2-standard-4 \
+      --boot-disk-size=50 \
       --enable-nested-virtualization=false \
       --separate-system-nodes=false \
       --bucket-name="${BUCKET_NAME}"
