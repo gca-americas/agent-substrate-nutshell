@@ -112,7 +112,9 @@ export default function App() {
             onSelectStep={setActiveStep}
           />
         )}
-        {activeStep === 'step-2' && <Step1Concepts />}
+        {activeStep === 'step-2' && (
+          <Step1Concepts labState={labState} onSelectStep={setActiveStep} />
+        )}
         {activeStep === 'step-3' && (
           <Step3Substrate
             labState={labState}

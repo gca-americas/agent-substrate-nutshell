@@ -208,6 +208,8 @@ While GKE builds in the background, Step 2 covers the three core architectural c
 2. **gVisor user-space isolation**: How gVisor intercepts untrusted agent syscalls inside its user-space Sentry kernel rather than passing them straight to the shared Host Linux Kernel.
 3. **Two control planes & the sub-500 ms wake-up path**: Kubernetes manages a steady `WorkerPool` of warm Pods (zero etcd churn), while `ateapi` + Postgres track Actors. On an incoming request, `atenet` holds the connection briefly, `ateapi` picks a free warm Pod (bypassing `kube-scheduler`), and `atelet` streams the snapshot from Cloud Storage.
 
+Before moving on to Step 3, head back to **Step 1** (or check the GKE status badge in the top bar) to confirm that your `substrate-demo` GKE cluster has finished provisioning.
+
 ### Step 3: Deploy Agent Substrate (`ate-system`)
 
 ![Step 3: Deploy Agent Substrate (ate-system) in the Agent Substrate Workbench](img/step3.png)

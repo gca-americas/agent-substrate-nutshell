@@ -63,7 +63,12 @@
       "s3Summary": "Kubernetes only manages a steady WorkerPool of warm gVisor Pods (zero etcd churn), while ateapi + Postgres tracks millions of Actors (1 Actor = 1 isolated user session).",
       "s3Step1": "Catches and briefly holds the incoming HTTP request.",
       "s3Step2": "Picks an open warm Pod, skipping kube-scheduler.",
-      "s3Step3": "Streams the snapshot from Cloud Storage and lets the request flow in."
+      "s3Step3": "Streams the snapshot from Cloud Storage and lets the request flow in.",
+      "checkGkeTitle": "Check your GKE cluster before Step 3",
+      "checkGkeBody": "Before moving on to Step 3, head back to Step 1 to confirm your GKE cluster has finished provisioning (you can also check the GKE status badge in the top bar).",
+      "checkGkeBtn": "Back to Step 1: Check GKE Status",
+      "checkGkeReady": "GKE cluster is ready — safe to continue to Step 3",
+      "checkGkeRunning": "GKE is still provisioning in the background..."
     },
     "step2": {
       "title": "Google Cloud Setup",

@@ -63,7 +63,12 @@
       "s3Summary": "O Kubernetes cuida apenas de um WorkerPool estável de Pods gVisor aquecidos (zero churn no etcd), enquanto ateapi + Postgres acompanha milhões de Actors (1 Actor = 1 sessão isolada).",
       "s3Step1": "Recebe e segura brevemente a requisição HTTP.",
       "s3Step2": "Escolhe um Pod aquecido livre, pulando o kube-scheduler.",
-      "s3Step3": "Puxa o snapshot do Cloud Storage e libera a requisição."
+      "s3Step3": "Puxa o snapshot do Cloud Storage e libera a requisição.",
+      "checkGkeTitle": "Confira seu cluster GKE antes do Passo 3",
+      "checkGkeBody": "Antes de avançar para o Passo 3, volte ao Passo 1 para confirmar se o seu cluster GKE terminou de ser provisionado (você também pode conferir o selo de status do GKE na barra superior).",
+      "checkGkeBtn": "Voltar ao Passo 1: Conferir status do GKE",
+      "checkGkeReady": "Cluster GKE pronto — já pode seguir para o Passo 3",
+      "checkGkeRunning": "O GKE ainda está sendo provisionado em segundo plano..."
     },
     "step2": {
       "title": "Setup no Google Cloud",
