@@ -220,15 +220,30 @@ const STAGES: StageDef[] = [
     stage: 8,
     mode: 'boss',
     short: 'S8',
-    label: 'S8: Final',
-    title: 'STAGE 8 · FINAL BOSS — FULL AGENT SUBSTRATE!',
+    label: 'S8: +GCS',
+    title: 'STAGE 8 · BOSS 4 — FULL AGENT SUBSTRATE',
     goalCount: 8,
     speed: 0,
     bossTools: ['L', 'K', 'J', 'H'],
     bossFireInterval: 1.6,
     bossSpread: 2,
     brief: 'Dodge bolts & waves! [L] gVisor · [K] atenet-egress · [J] WorkerPool · [H] GCS Snapshot!',
-    takeaway: 'Mastered! gVisor + atenet-egress + WorkerPool + GCS Snapshots power production AI agents on GKE.',
+    takeaway: 'gVisor + atenet-egress + WorkerPool + GCS Snapshots power stateful AI agents on GKE.',
+  },
+  {
+    stage: 9,
+    mode: 'boss',
+    short: 'S9',
+    label: 'S9: 90s Boss',
+    title: 'STAGE 9 · 90s OVERDRIVE BOSS SURVIVAL!',
+    goalCount: 999,
+    timedSec: 90,
+    speed: 0,
+    bossTools: ['L', 'K', 'J', 'H'],
+    bossFireInterval: 1.25,
+    bossSpread: 2,
+    brief: 'Faster Boss for 90 seconds! Dodge bolts & waves while firing [L][K][J][H]!',
+    takeaway: 'Champion! You survived 90s of Overdrive Chaos Boss and mastered every Agent Substrate pillar!',
   },
 ];
 
@@ -440,7 +455,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
   const [muted, setMuted] = useState(false);
   const [stageNum, setStageNum] = useState(1);
   const [tipText, setTipText] = useState(
-    '8-stage campaign: master K8s, Knative & Agent Substrate on the road (S1–S4), then battle the Boss (S5–S8)!'
+    '9-stage campaign: Road S1–S4 (with 90s Dash), then Boss Battles S5–S9 (with 90s Overdrive Boss)!'
   );
   const [tipTone, setTipTone] = useState<'neutral' | 'good' | 'warn'>('neutral');
   const [hud, setHud] = useState({
@@ -917,10 +932,29 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         if (Math.abs(diff) < 0.02) s.playerTargetX = null;
       }
 
-      // ── BOSS STAGES (S5 – S8) WITH LIVE BOSS ATTACKS TO DODGE! ──
+      // ── BOSS STAGES (S5 – S9) WITH LIVE BOSS ATTACKS TO DODGE! ──
       if (cfg.mode === 'boss') {
         s.stridePhase += dt * 7;
-        const bossSpeed = 75 + (s.stage - 5) * 22;
+
+        // S9: 90s Overdrive Boss endurance countdown!
+        let overdriveFrac = 0;
+        if (cfg.timedSec) {
+          s.timeLeft -= dt;
+          overdriveFrac = Math.min(1, (cfg.timedSec - s.timeLeft) / cfg.timedSec);
+          if (s.timeLeft <= 0) {
+            s.timeLeft = 0;
+            s.attacks = [];
+            s.score += 1800;
+            sfxRef.current.victory();
+            setTipText('ALL 9 STAGES MASTERED! You survived the 90s Overdrive Boss!');
+            setTipTone('good');
+            syncHudNow();
+            syncStatus('victory');
+            return;
+          }
+        }
+
+        const bossSpeed = 75 + (s.stage - 5) * 24 + overdriveFrac * 45;
         s.bossX += s.bossDir * bossSpeed * dt;
         if (s.bossX > CANVAS_W - 120) s.bossDir = -1;
         if (s.bossX < 120) s.bossDir = 1;
@@ -929,15 +963,16 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
         // Boss attack cadence + telegraph!
         s.bossAttackTimer -= dt;
-        if (s.bossAttackTimer <= 0.45 && s.bossAttackTimer > 0) {
+        if (s.bossAttackTimer <= 0.4 && s.bossAttackTimer > 0) {
           s.bossTelegraph = 1;
         } else {
           s.bossTelegraph = 0;
         }
 
         if (s.bossAttackTimer <= 0) {
-          const interval = cfg.bossFireInterval ?? 2.0;
-          s.bossAttackTimer = interval + Math.random() * 0.45;
+          const baseInterval = cfg.bossFireInterval ?? 2.0;
+          const interval = Math.max(0.88, baseInterval - overdriveFrac * 0.28);
+          s.bossAttackTimer = interval + Math.random() * (cfg.timedSec ? 0.3 : 0.45);
           sfxRef.current.bossShoot();
 
           const px = CANVAS_W / 2 + s.playerX * 220;
@@ -946,13 +981,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           const labels = ['SYSCALL', 'LEAK', 'OOM', 'BUG'];
           const atkLabel = labels[Math.floor(Math.random() * labels.length)];
 
-          // On S8, occasionally fire a low ground shockwave you can JUMP over with Space!
-          if (s.stage === 8 && Math.random() < 0.34) {
+          // On S8 & S9, fire low ground shockwaves you can JUMP over with Space!
+          const waveChance = s.stage === 9 ? 0.42 : s.stage === 8 ? 0.34 : 0;
+          if (waveChance > 0 && Math.random() < waveChance) {
             const dir = px >= s.bossX ? 1 : -1;
+            const waveSpeed = s.stage === 9 ? 255 + overdriveFrac * 40 : 215;
             s.attacks.push({
               x: dir > 0 ? 40 : CANVAS_W - 40,
               y: PLAYER_Y - 12,
-              vx: dir * 215,
+              vx: dir * waveSpeed,
               vy: 0,
               radius: 16,
               kind: 'wave',
@@ -963,7 +1000,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
             // Aimed red glitch bolt(s) down toward player's current position
             const dx = px - s.bossX;
             const dy = PLAYER_Y - 22 - spawnY;
-            const boltSpeed = 165 + (s.stage - 5) * 20;
+            const boltSpeed = 165 + (s.stage - 5) * 22 + overdriveFrac * 35;
             const baseAngle = Math.atan2(dy, dx);
             const angles = spread === 2 ? [baseAngle - 0.19, baseAngle + 0.19] : [baseAngle];
             for (const a of angles) {
@@ -1023,26 +1060,32 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
           if (rock.t >= 1) {
             if (rock.tool === s.bossProblem.answer) {
-              s.bossHp = Math.max(0, s.bossHp - 1);
-              s.solvedInStage = s.bossMaxHp - s.bossHp;
+              if (cfg.timedSec) {
+                s.solvedInStage += 1;
+              } else {
+                s.bossHp = Math.max(0, s.bossHp - 1);
+                s.solvedInStage = s.bossMaxHp - s.bossHp;
+              }
               s.bossFlash = 0.42;
-              s.score += 350;
-              s.savedDollars += 250;
+              const pts = cfg.timedSec ? 400 : 350;
+              const dollars = cfg.timedSec ? 300 : 250;
+              s.score += pts;
+              s.savedDollars += dollars;
               sfxRef.current.bossHit();
-              addPopup(s.bossX, 122, `HIT! +$250 (${rock.label})`, '#4ade80');
+              addPopup(s.bossX, 122, `HIT! +$${dollars} (${rock.label})`, '#4ade80');
               spawnBurst(s.bossX, 152, rock.color, 18);
               spawnBurst(s.bossX, 144, '#4ade80', 10);
               setTipText(s.bossProblem.successTip);
               setTipTone('good');
               syncHudNow();
 
-              if (s.bossHp <= 0) {
+              if (!cfg.timedSec && s.bossHp <= 0) {
                 s.attacks = [];
                 if (s.stage === STAGES.length) {
                   sfxRef.current.victory();
                   s.score += 1500;
                   syncHudNow();
-                  setTipText('ALL 8 STAGES CLEARED! You mastered Agent Substrate on GKE!');
+                  setTipText('ALL 9 STAGES MASTERED! You mastered Agent Substrate on GKE!');
                   syncStatus('victory');
                 } else {
                   s.stageClearTimer = 2.5;
@@ -1365,13 +1408,17 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         ctx.stroke();
       }
 
-      // Boss HP bar
-      const hpBarW = 240;
+      // Boss HP bar (or 90s Overdrive Countdown Bar on S9!)
+      const bossCfg = STAGES[s.stage - 1];
+      const hpBarW = 260;
       const hpX = (CANVAS_W - hpBarW) / 2;
       ctx.fillStyle = '#020617';
       ctx.fillRect(hpX, 46, hpBarW, 14);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(hpX + 2, 48, (hpBarW - 4) * (s.bossHp / s.bossMaxHp), 10);
+      const barFrac = bossCfg.timedSec
+        ? Math.max(0, s.timeLeft / bossCfg.timedSec)
+        : s.bossHp / s.bossMaxHp;
+      ctx.fillStyle = bossCfg.timedSec ? '#f97316' : '#ef4444';
+      ctx.fillRect(hpX + 2, 48, (hpBarW - 4) * barFrac, 10);
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(hpX, 46, hpBarW, 14);
@@ -1379,7 +1426,13 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       ctx.fillStyle = '#f8fafc';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`CHAOS BOSS HP: ${s.bossHp} / ${s.bossMaxHp}`, CANVAS_W / 2, 53);
+      ctx.fillText(
+        bossCfg.timedSec
+          ? `OVERDRIVE BOSS · SURVIVE ${Math.max(0, Math.ceil(s.timeLeft))}s`
+          : `CHAOS BOSS HP: ${s.bossHp} / ${s.bossMaxHp}`,
+        CANVAS_W / 2,
+        53
+      );
 
       // Boss Problem Banner
       const prob = s.bossProblem;
@@ -1660,11 +1713,22 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       if (cfg.mode === 'boss') {
         ctx.fillStyle = '#f87171';
         const hearts = '♥'.repeat(s.playerHp) + '♡'.repeat(Math.max(0, 3 - s.playerHp));
-        ctx.fillText(`HP ${hearts}`, 148, 17);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('HITS', 230, 17);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 268, 17);
+        ctx.fillText(`HP ${hearts}`, 132, 17);
+        if (cfg.timedSec) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('TIME', 202, 17);
+          ctx.fillStyle = s.timeLeft <= 15 ? '#f87171' : '#fde047';
+          ctx.fillText(`${Math.max(0, Math.ceil(s.timeLeft))}s`, 238, 17);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('HITS', 274, 17);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`${s.solvedInStage}`, 308, 17);
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('HITS', 216, 17);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`${s.solvedInStage}/${s.stageGoal}`, 254, 17);
+        }
       } else if (cfg.timedSec) {
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('TIME', 148, 17);
@@ -1682,9 +1746,9 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
       }
 
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('SAVED', 336, 17);
+      ctx.fillText('SAVED', 352, 17);
       ctx.fillStyle = '#4ade80';
-      ctx.fillText(`$${s.savedDollars}`, 382, 17);
+      ctx.fillText(`$${s.savedDollars}`, 398, 17);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#f8fafc';
@@ -1711,15 +1775,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.fillText('AGENT SUBSTRATE ADVENTURE', CANVAS_W / 2, 114);
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '13px monospace';
-          ctx.fillText('8-Stage Retro Campaign while your GKE cluster spins up!', CANVAS_W / 2, 150);
+          ctx.fillText('9-Stage Retro Campaign while your GKE cluster spins up!', CANVAS_W / 2, 150);
 
           ctx.fillStyle = '#38bdf8';
           ctx.font = 'bold 12px monospace';
-          ctx.fillText('S1–S3: Road Training ([K] K8s · [L] Knative · [J] Substrate)', CANVAS_W / 2, 190);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillText('S4: 90s Turbo Road Dash (faster mixed traffic!)', CANVAS_W / 2, 214);
+          ctx.fillText('S1–S4: Road ([K] K8s · [L] Knative · [J] Substrate · S4 90s Dash)', CANVAS_W / 2, 190);
           ctx.fillStyle = '#f87171';
-          ctx.fillText('S5–S8: Boss Battles! Dodge attacks & throw [L][K][J][H]!', CANVAS_W / 2, 238);
+          ctx.fillText('S5–S8: Boss Battles! Dodge attacks & throw [L][K][J][H]!', CANVAS_W / 2, 214);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillText('S9: 90s Overdrive Boss Survival (faster attacks + all 4 tools!)', CANVAS_W / 2, 238);
 
           ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 15px monospace';
@@ -1732,7 +1796,15 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
           ctx.font = '12.5px monospace';
           ctx.fillText(cfg.brief, CANVAS_W / 2, 180);
 
-          if (cfg.mode === 'boss') {
+          if (cfg.mode === 'boss' && cfg.timedSec) {
+            ctx.fillStyle = '#fb923c';
+            ctx.font = 'bold 13px monospace';
+            ctx.fillText(
+              'Survive 90 seconds of faster Boss bolts & waves while landing [L][K][J][H] hits!',
+              CANVAS_W / 2,
+              218
+            );
+          } else if (cfg.mode === 'boss') {
             ctx.fillStyle = '#fca5a5';
             ctx.font = 'bold 13px monospace';
             ctx.fillText(
@@ -1786,7 +1858,7 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
         } else if (curStatus === 'victory') {
           ctx.fillStyle = '#fde047';
           ctx.font = 'bold 28px monospace';
-          ctx.fillText('ALL 8 STAGES MASTERED!', CANVAS_W / 2, 114);
+          ctx.fillText('ALL 9 STAGES MASTERED!', CANVAS_W / 2, 114);
           ctx.fillStyle = '#4ade80';
           ctx.font = 'bold 15px monospace';
           ctx.fillText(`FINAL SCORE: ${Math.floor(s.score)}   ·   CLOUD SAVED: $${s.savedDollars}`, CANVAS_W / 2, 152);
