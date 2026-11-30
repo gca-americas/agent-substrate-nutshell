@@ -40,7 +40,9 @@ if ! kubectl get deployment ate-api-server -n ate-system >/dev/null 2>&1; then
     SNAPSHOT_LOCATION="gs://${BUCKET_NAME}/" \
     SNAPSHOT_TRANSFER_GSA_NAME="${SNAPSHOT_TRANSFER_GSA_NAME:-ate-snapshot-transfer}" \
     ATE_CREDENTIAL_PROVIDER='{"name":"k8s.io"}' \
-    GOTOOLCHAIN=auto go run ./cmd/ate-setup deploy ate-system
+    GOTOOLCHAIN=auto go run ./cmd/ate-setup deploy ate-system \
+      --image-repo=ghcr.io/agent-substrate/substrate \
+      --image-tag=v1.0.0
   )
 else
   echo "✓ ate-system already deployed (reusing)"
