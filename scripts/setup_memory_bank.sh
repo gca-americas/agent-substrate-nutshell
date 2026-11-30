@@ -80,6 +80,7 @@ if command -v kubectl-ate >/dev/null 2>&1; then
 fi
 if command -v kubectl >/dev/null 2>&1 && kubectl get ns ate-system >/dev/null 2>&1; then
   sed "s/\${PROJECT_ID}/${PROJECT_ID}/g" "$ROOT_DIR/lab/0-credential-provider.yaml" | kubectl apply -f - >/dev/null
+  kubectl -n ate-system rollout restart deployment/k8s-credential-provider >/dev/null 2>&1 || true
 fi
 
 python3 -u - "$ROOT_DIR" "$PROJECT_ID" "$MB_LOCATION" "$DISPLAY_NAME" <<'PY'

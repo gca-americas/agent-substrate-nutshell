@@ -330,7 +330,7 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
         if not shutil.which("kubectl-ate", path=env.get("PATH")):
             return
         pids_dir.mkdir(parents=True, exist_ok=True)
-        started_any = False
+        started_ports: list[int] = []
         for port, actor in ((9001, "alice-research-adk"), (9002, "bob-antigravity")):
             if _is_tcp_open("127.0.0.1", port):
                 continue
@@ -341,9 +341,13 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                 stderr=subprocess.DEVNULL,
             )
             (pids_dir / f"proxy-{port}.pid").write_text(f"{proc.pid}\n", encoding="utf-8")
-            started_any = True
-        if started_any:
-            time.sleep(1.5)
+            started_ports.append(port)
+        if started_ports:
+            deadline = time.time() + 12.0
+            while time.time() < deadline:
+                if all(_is_tcp_open("127.0.0.1", p) for p in started_ports):
+                    break
+                time.sleep(0.25)
 
     def _suspend_actor_idempotent(actor: str, env: dict[str, str]) -> str:
         """Suspend an actor only if it is not already ACTOR_STATE_SUSPENDED."""
@@ -1386,6 +1390,15 @@ def create_lab_router(root_dir: Path, engine: WorkbenchEngine) -> APIRouter:
                     timeout=30,
                     check=False,
                 )
+                if "k8s-credential-provider-namespace-policy configured" in (ap.stdout or "") or "k8s-credential-provider-namespace-policy created" in (ap.stdout or ""):
+                    subprocess.run(
+                        ["kubectl", "-n", "ate-system", "rollout", "restart", "deployment/k8s-credential-provider"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        check=False,
+                    )
                 sec_p = subprocess.run(
                     ["kubectl", "get", "secret", "gemini-platform-creds", "-n", "agent-demo"],
                     env=env,

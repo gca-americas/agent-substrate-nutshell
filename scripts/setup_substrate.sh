@@ -43,7 +43,8 @@ if ! kubectl get deployment ate-api-server -n ate-system >/dev/null 2>&1; then
     GOTOOLCHAIN=auto go run ./cmd/ate-setup deploy ate-system \
       --image-repo=ghcr.io/agent-substrate/substrate \
       --image-tag=v1.0.0 \
-      --ateapi-postgres-storage-class=standard
+      --ateapi-postgres-storage-class=standard \
+      --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client
   )
 else
   echo "✓ ate-system already deployed (reusing)"

@@ -197,7 +197,7 @@ Key `substrate-gke bootstrap` flags:
 
 - `--release-channel=rapid`: Enables PodCertificate SPIFFE credentials on kubelets required by Agent Substrate.
 - `--machine-type=e2-standard-4` & `--enable-nested-virtualization=false`: Standard VMs are enough—gVisor isolates syscalls in user space, so nested KVM virtualization is not required.
-- `--enable-dataplane-v2=true`: Enables Cilium/eBPF networking for fast Pod routing and policy enforcement.
+- `--separate-system-nodes=false` & `--boot-disk-size=50`: Keeps the cluster compact (two nodes total) and stays well within default new-project SSD quota while `substrate-gke` enables Dataplane V2 automatically.
 - `--bucket-name="${BUCKET_NAME}"`: Creates the Cloud Storage bucket (`gs://snapshot-substrate-demo-<PROJECT_ID>`) where worker nodes read and write memory and filesystem snapshots.
 
 ### Step 2: How Agent Substrate Works
