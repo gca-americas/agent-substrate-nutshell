@@ -216,7 +216,7 @@ const STAGES: StageDef[] = [
     bossTools: ['Z', 'X', 'C'],
     bossFireInterval: 1.85,
     bossSpread: 2,
-    brief: 'Dodge double bolts! [Z] gVisor · [X] atenet-egress · [C] WorkerPool (Lots of Agents)!',
+    brief: 'Dodge Boss bolts! [Z] gVisor · [X] atenet-egress · [C] WorkerPool (Lots of Agents)!',
     takeaway: 'WorkerPool multiplexes thousands of agent Actors across warm Pods with zero etcd churn.',
   },
   {
@@ -1153,7 +1153,6 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
 
           const px = CANVAS_W / 2 + s.playerX * 220;
           const spawnY = 192;
-          const spread = cfg.bossSpread ?? 1;
           const labels = ['SYSCALL', 'LEAK', 'OOM', 'BUG'];
           const atkLabel = labels[Math.floor(Math.random() * labels.length)];
 
@@ -1173,24 +1172,21 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
               hit: false,
             });
           } else {
-            // Aimed red glitch bolt(s) down toward player's current position
+            // Normal Boss attack: always spits a single aimed red glitch bolt
             const dx = px - s.bossX;
             const dy = PLAYER_Y - 22 - spawnY;
             const boltSpeed = 165 + (s.stage - 5) * 22 + overdriveFrac * 35;
             const baseAngle = Math.atan2(dy, dx);
-            const angles = spread === 2 ? [baseAngle - 0.19, baseAngle + 0.19] : [baseAngle];
-            for (const a of angles) {
-              s.attacks.push({
-                x: s.bossX,
-                y: spawnY,
-                vx: Math.cos(a) * boltSpeed,
-                vy: Math.sin(a) * boltSpeed,
-                radius: 11,
-                kind: 'bolt',
-                label: atkLabel,
-                hit: false,
-              });
-            }
+            s.attacks.push({
+              x: s.bossX,
+              y: spawnY,
+              vx: Math.cos(baseAngle) * boltSpeed,
+              vy: Math.sin(baseAngle) * boltSpeed,
+              radius: 11,
+              kind: 'bolt',
+              label: atkLabel,
+              hit: false,
+            });
           }
         }
 
@@ -1274,10 +1270,32 @@ export function AgentAdventureGame({ open, onClose, labState }: Props) {
                 nextBossProblem(cfg.bossTools);
               }
             } else {
-              s.bossShieldFlash = 0.42;
+              // Wrong tool: Boss blocks it and immediately counter-spits 2 bolts!
+              s.bossShieldFlash = 0.45;
               sfxRef.current.wrong();
-              addPopup(s.bossX, 130, `SHIELDED!`, '#f87171');
+              sfxRef.current.bossShoot();
+              addPopup(s.bossX, 130, `SHIELDED! 2x COUNTER!`, '#f87171');
               spawnBurst(s.bossX, 154, '#94a3b8', 8);
+
+              const px = CANVAS_W / 2 + s.playerX * 220;
+              const spawnY = 192;
+              const dx = px - s.bossX;
+              const dy = PLAYER_Y - 22 - spawnY;
+              const boltSpeed = 175 + (s.stage - 5) * 20;
+              const baseAngle = Math.atan2(dy, dx);
+              for (const a of [baseAngle - 0.2, baseAngle + 0.2]) {
+                s.attacks.push({
+                  x: s.bossX,
+                  y: spawnY,
+                  vx: Math.cos(a) * boltSpeed,
+                  vy: Math.sin(a) * boltSpeed,
+                  radius: 11,
+                  kind: 'bolt',
+                  label: 'COUNTER',
+                  hit: false,
+                });
+              }
+
               setTipText(s.bossProblem.wrongHint);
               setTipTone('warn');
             }
